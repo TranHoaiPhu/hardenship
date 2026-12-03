@@ -39,7 +39,7 @@
     "SECURITY.md"
   ],
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --test",
     "validate": "node bin/hardenship.js doctor .",
     "self-scan": "node bin/hardenship.js scan . --fail-on high",
     "check": "npm run validate && npm test && npm run self-scan"
