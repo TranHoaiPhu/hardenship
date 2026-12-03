@@ -91,6 +91,10 @@
   "bugs": {
     "url": "https://github.com/TranHoaiPhu/hardenship/issues"
   },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/TranHoaiPhu"
+  },
   "pi": {
     "extensions": [
       "./extensions/pi-hardenship.js"

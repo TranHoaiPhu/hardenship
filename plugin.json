@@ -38,7 +38,7 @@
         "shortDescription": "Source security audits, release artifact gates, and 5-layer software hardening plans",
         "longDescription": "HardenShip pairs a zero-dependency static security and distribution scanner with focused engineering skills for coding agents. It flags client-side secret derivation, weak trust boundaries, exposed OpenAPI schemas, sourcemaps, uncompiled bytecode, debug symbols, and unsafe packaging across Python, Node/Electron/Tauri, Go, Rust, and .NET projects, outputs SARIF 2.1.0 for CI, and builds concrete 5-layer defense-in-depth hardening roadmaps.",
         "developerName": "Tran Hoai Phu",
-        "brandColor": "#0F766E",
+        "brandColor": "#EA580C",
         "category": "Developer Tools",
         "capabilities": [
           "Scan source trees for trust-boundary flaws, unsafe execution, and secret leaks in UTF-8 and UTF-16-LE",
@@ -54,8 +54,8 @@
         "websiteURL": "https://github.com/TranHoaiPhu/hardenship",
         "supportURL": "https://github.com/TranHoaiPhu/hardenship/issues",
         "termsOfServiceURL": "https://github.com/TranHoaiPhu/hardenship/blob/main/LICENSE",
-        "composerIcon": "./assets/logo.svg",
-        "logo": "./assets/logo.svg"
+        "composerIcon": "./assets/logo-128.png",
+        "logo": "./assets/logo-512.png"
       }
     }
   }

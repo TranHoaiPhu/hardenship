@@ -1,55 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="HardenShip - Defensive Security Scanner and Hardening Plugin for Coding Agents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="HardenShip - Defensive Security Scanner, Release Gate &amp; 5-Layer Hardening Plugin">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b1320" />
-      <stop offset="55%" stop-color="#0f1d2e" />
-      <stop offset="100%" stop-color="#0b2827" />
+      <stop offset="0%" stop-color="#0b0f17" />
+      <stop offset="55%" stop-color="#111827" />
+      <stop offset="100%" stop-color="#1c140e" />
     </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#14b8a6" />
-      <stop offset="100%" stop-color="#5eead4" />
-    </linearGradient>
+    <clipPath id="hs-top"><path d="M 124 27 Q 128 25 132 27 L 224 76 Q 228 78 228 83 L 228 119 Q 228 125 223 123 L 128 73 L 33 123 Q 28 125 28 119 L 28 83 Q 28 78 32 76 Z"/></clipPath>
+    <clipPath id="hs-mid"><path d="M 124 91 Q 128 89 132 91 L 224 140 Q 228 142 228 147 L 228 169 Q 228 175 223 173 L 174 151 L 128 177 L 82 151 L 33 173 Q 28 175 28 169 L 28 147 Q 28 142 32 140 Z"/></clipPath>
+    <clipPath id="hs-bot"><path d="M 43 181 Q 40 183 44 186 L 124 229 Q 128 231 132 229 L 212 186 Q 216 183 213 181 L 174 164 L 128 190 L 82 164 Z"/></clipPath>
   </defs>
-  <rect width="1200" height="630" fill="url(#bg)" />
-  <rect x="44" y="44" width="1112" height="542" rx="24" fill="none" stroke="#1e3a4c" stroke-width="2" />
 
-  <g transform="translate(88, 108)">
-    <rect width="112" height="112" rx="24" fill="#0f766e" />
-    <path d="M56 18 L88 30 V55 C88 75 74 90 56 96 C38 90 24 75 24 55 V30 Z" fill="none" stroke="#f0fdfa" stroke-width="5.5" stroke-linejoin="round" />
-    <path d="M44 56 L52 64 L69 46" fill="none" stroke="#99f6e4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect width="1200" height="630" fill="url(#bg)" />
+  <rect x="40" y="40" width="1120" height="550" rx="24" fill="none" stroke="#2d3544" stroke-width="1.5" />
+
+  <g transform="translate(82, 92) scale(0.5)">
+    <g clip-path="url(#hs-top)">
+      <path d="M 124 27 Q 128 25 132 27 L 224 76 Q 228 78 228 83 L 228 119 Q 228 125 223 123 L 128 73 L 33 123 Q 28 125 28 119 L 28 83 Q 28 78 32 76 Z" fill="#A24B04"/>
+      <polygon points="25,21 128,21 128,75 25,130" fill="#B95B05"/>
+      <polygon points="128,21 231,21 231,130 128,75" fill="#984304"/>
+      <polygon points="25,21 128,21 128,65 25,120" fill="#FFCB23"/>
+      <polygon points="128,21 231,21 231,120 128,65" fill="#FFAA0D"/>
+      <polygon points="25,77 65,99 25,120" fill="#FFB515"/>
+      <polygon points="231,77 191,99 231,120" fill="#F79308"/>
+    </g>
+    <g clip-path="url(#hs-mid)">
+      <path d="M 124 91 Q 128 89 132 91 L 224 140 Q 228 142 228 147 L 228 169 Q 228 175 223 173 L 174 151 L 128 177 L 82 151 L 33 173 Q 28 175 28 169 L 28 147 Q 28 142 32 140 Z" fill="#C94C06"/>
+      <polygon points="25,85 128,85 128,177 25,177" fill="#B74605"/>
+      <polygon points="128,85 231,85 231,177 128,177" fill="#983804"/>
+      <polygon points="128,89 25,140 82,151 128,166" fill="#FF9913"/>
+      <polygon points="128,89 231,140 174,151 128,166" fill="#FF820A"/>
+      <polygon points="25,140 82,151 25,173" fill="#F57508"/>
+      <polygon points="231,140 174,151 231,173" fill="#E65C05"/>
+      <polygon points="82,151 128,166 128,177" fill="#CB4B05"/>
+      <polygon points="174,151 128,166 128,177" fill="#AD3904"/>
+    </g>
+    <g clip-path="url(#hs-bot)">
+      <path d="M 43 181 Q 40 183 44 186 L 124 229 Q 128 231 132 229 L 212 186 Q 216 183 213 181 L 174 164 L 128 190 L 82 164 Z" fill="#E44D08"/>
+      <polygon points="37,158 128,158 128,234 37,234" fill="#ED580B"/>
+      <polygon points="128,158 219,158 219,234 128,234" fill="#D94706"/>
+      <polygon points="43,181 82,164 128,190 128,201" fill="#F36A0A"/>
+      <polygon points="213,181 174,164 128,190 128,201" fill="#E65A06"/>
+    </g>
   </g>
 
-  <text x="228" y="156" fill="#f8fafc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="60" font-weight="700" letter-spacing="-1">HardenShip</text>
-  <text x="228" y="204" fill="#99f6e4" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="25" font-weight="500">Defensive Security Scanner, Release Gate &amp; 5-Layer Hardening Plugin</text>
+  <text x="234" y="154" fill="#f8fafc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="60" font-weight="700" letter-spacing="-1">HardenShip</text>
+  <text x="234" y="202" fill="#fdba74" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="24" font-weight="500">Defensive Security Scanner, Release Gate &amp; 5-Layer Hardening Plugin</text>
 
-  <rect x="88" y="264" width="1024" height="148" rx="16" fill="#071019" stroke="#1f3b4d" stroke-width="1.5" />
-  <text x="116" y="308" fill="#5eead4" font-family="Consolas, ui-monospace, monospace" font-size="20">$ npx hardenship map . &amp;&amp; npx hardenship scan . --format sarif</text>
-  <text x="116" y="346" fill="#e2e8f0" font-family="Consolas, ui-monospace, monospace" font-size="19">$ npx hardenship dist ./dist --fail-on high</text>
-  <text x="116" y="384" fill="#94a3b8" font-family="Consolas, ui-monospace, monospace" font-size="18">Zero dependencies · UTF-8 + UTF-16-LE secret scan · SARIF 2.1.0 · STRIDE threat model</text>
+  <rect x="88" y="264" width="1024" height="148" rx="16" fill="#090d14" stroke="#374151" stroke-width="1.5" />
+  <text x="116" y="308" fill="#fbbf24" font-family="Consolas, ui-monospace, monospace" font-size="20">$ npx hardenship map . &amp;&amp; npx hardenship scan . --format sarif</text>
+  <text x="116" y="346" fill="#e5e7eb" font-family="Consolas, ui-monospace, monospace" font-size="19">$ npx hardenship dist ./dist --fail-on high</text>
+  <text x="116" y="384" fill="#9ca3af" font-family="Consolas, ui-monospace, monospace" font-size="18">Zero dependencies · UTF-8 + UTF-16-LE secret scan · SARIF 2.1.0 · STRIDE threat model</text>
 
   <g transform="translate(88, 448)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="18" font-weight="600">
-    <rect x="0" y="0" width="166" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="83" y="28" text-anchor="middle" fill="#ccfbf1">Claude Code</text>
+    <rect x="0" y="0" width="166" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="83" y="28" text-anchor="middle" fill="#fed7aa">Claude Code</text>
 
-    <rect x="184" y="0" width="140" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="254" y="28" text-anchor="middle" fill="#ccfbf1">Pi Agent</text>
+    <rect x="184" y="0" width="140" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="254" y="28" text-anchor="middle" fill="#fed7aa">Pi Agent</text>
 
-    <rect x="342" y="0" width="154" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="419" y="28" text-anchor="middle" fill="#ccfbf1">Antigravity</text>
+    <rect x="342" y="0" width="154" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="419" y="28" text-anchor="middle" fill="#fed7aa">Antigravity</text>
 
-    <rect x="514" y="0" width="136" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="582" y="28" text-anchor="middle" fill="#ccfbf1">Codex CLI</text>
+    <rect x="514" y="0" width="136" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="582" y="28" text-anchor="middle" fill="#fed7aa">Codex CLI</text>
 
-    <rect x="668" y="0" width="124" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="730" y="28" text-anchor="middle" fill="#ccfbf1">Cursor</text>
+    <rect x="668" y="0" width="124" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="730" y="28" text-anchor="middle" fill="#fed7aa">Cursor</text>
 
-    <rect x="810" y="0" width="142" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="881" y="28" text-anchor="middle" fill="#ccfbf1">Gemini CLI</text>
+    <rect x="810" y="0" width="142" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="881" y="28" text-anchor="middle" fill="#fed7aa">Gemini CLI</text>
 
-    <rect x="970" y="0" width="142" height="44" rx="10" fill="#133a3d" stroke="#14b8a6" />
-    <text x="1041" y="28" text-anchor="middle" fill="#ccfbf1">skills.sh</text>
+    <rect x="970" y="0" width="142" height="44" rx="10" fill="#1f1712" stroke="#ea580c" />
+    <text x="1041" y="28" text-anchor="middle" fill="#fed7aa">skills.sh</text>
   </g>
 
-  <text x="88" y="544" fill="#64748b" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="18">Obfuscation raises cost. Only an authoritative trust boundary keeps a secret.</text>
-  <text x="1112" y="544" text-anchor="end" fill="#5eead4" font-family="Consolas, ui-monospace, monospace" font-size="18">github.com/TranHoaiPhu/hardenship</text>
+  <text x="88" y="544" fill="#9ca3af" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="18">Obfuscation raises cost. Only an authoritative trust boundary keeps a secret.</text>
+  <text x="1112" y="544" text-anchor="end" fill="#fbbf24" font-family="Consolas, ui-monospace, monospace" font-size="18">github.com/TranHoaiPhu/hardenship</text>
 </svg>

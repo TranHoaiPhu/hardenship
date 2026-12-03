@@ -24,8 +24,8 @@
     "longDescription": "HardenShip pairs a zero-dependency static security and distribution scanner with focused engineering skills for coding agents. It flags client-side secret derivation, weak trust boundaries, exposed OpenAPI schemas, sourcemaps, uncompiled bytecode, debug symbols, and unsafe packaging across Python, Node/Electron/Tauri, Go, Rust, and .NET projects.",
     "developerName": "Tran Hoai Phu",
     "category": "Developer Tools",
-    "composerIcon": "./assets/logo.svg",
-    "logo": "./assets/logo.svg",
+    "composerIcon": "./assets/logo-128.png",
+    "logo": "./assets/logo-512.png",
     "capabilities": [
       "Read",
       "Write"

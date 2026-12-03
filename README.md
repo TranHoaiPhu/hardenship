@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="HardenShip - Defensive Security Scanner, Release Gate & 5-Layer Hardening Plugin" width="840" />
+  <img src="assets/logo.svg" alt="HardenShip" width="88" height="88" />
 </p>
 
 <h1 align="center">HardenShip</h1>
@@ -10,18 +10,24 @@
 
 <p align="center">
   <a href="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=0f766e" alt="npm version" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D20-0f766e" alt="Node.js >= 20" />
-  <img src="https://img.shields.io/badge/dependencies-0-0f766e" alt="Zero Dependencies" />
+  <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=ea580c" alt="npm version" /></a>
+  <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-ea580c" alt="Node.js >= 20" />
+  <img src="https://img.shields.io/badge/dependencies-0-ea580c" alt="Zero Dependencies" />
 </p>
 
 <p align="center">
   <a href="#install">Install</a> &ensp;&middot;&ensp;
+  <a href="#how-it-works">Workflow</a> &ensp;&middot;&ensp;
   <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
   <a href="#5-layer-hardening-model">5-Layer Model</a> &ensp;&middot;&ensp;
-  <a href="docs/harnesses.md">Supported Harnesses</a> &ensp;&middot;&ensp;
-  <a href="docs/rules-catalog.md">Rules Catalog</a>
+  <a href="docs/harnesses.md">Harnesses</a> &ensp;&middot;&ensp;
+  <a href="docs/rules-catalog.md">Rules</a>
+</p>
+
+<p align="center">
+  <img src="assets/banner.svg" alt="HardenShip Overview Banner" width="820" />
 </p>
 
 ---
@@ -39,6 +45,21 @@ Shipping desktop tools, CLIs, SDKs, or local-companion web apps fails in the sam
 **HardenShip** combines a **zero-dependency Node.js CLI** (source scanner, release-folder gate, stack-aware 5-layer planner, SARIF 2.1.0 exporter) with **cross-harness agent skills** so both your CI pipeline and your coding agent enforce the same defensive engineering bar before anything ships.
 
 > **Core rule:** Obfuscation raises reverse-engineering cost. Only an authoritative trust boundary keeps a secret.
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+  Repo["Source & Build Tree"] --> Map["1. Surface Map\nhardenship map ."]
+  Repo --> Scan["2. Static & Secret Scan\nhardenship scan .\n(UTF-8 + UTF-16-LE)"]
+  Map --> Audit["3. 3-Pass Invariant Audit\n& Fresh-Eyes Reviewers"]
+  Scan --> Audit
+  Audit --> Model["4. STRIDE Threat Model\n& 5-Layer Hardening Plan"]
+  Model --> Dist["5. Release Artifact Gate\nhardenship dist ./dist"]
+  Dist --> Verify["6. Verify & CI SARIF Gate\nGitHub Code Scanning"]
+```
 
 ---
 

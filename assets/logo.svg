@@ -1,16 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="HardenShip Logo">
-  <defs>
-    <linearGradient id="hs-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f766e" />
-      <stop offset="100%" stop-color="#134e4a" />
-    </linearGradient>
-    <linearGradient id="hs-shield" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f0fdfa" />
-      <stop offset="100%" stop-color="#99f6e4" />
-    </linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="28" fill="url(#hs-bg)" />
-  <path d="M64 20 L100 34 V63 C100 86 84.5 103.5 64 110 C43.5 103.5 28 86 28 63 V34 Z" fill="none" stroke="url(#hs-shield)" stroke-width="6.5" stroke-linejoin="round" />
-  <path d="M64 34 L88 43.5 V62 C88 78 77.5 90.5 64 95.5 C50.5 90.5 40 78 40 62 V43.5 Z" fill="#115e59" stroke="#5eead4" stroke-width="2.5" stroke-linejoin="round" />
-  <path d="M51 64 L60 73 L78 53" fill="none" stroke="#f0fdfa" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="HardenShip layered defense mark">
+<defs><clipPath id="top"><path d="M 124 27 Q 128 25 132 27 L 224 76 Q 228 78 228 83 L 228 119 Q 228 125 223 123 L 128 73 L 33 123 Q 28 125 28 119 L 28 83 Q 28 78 32 76 Z"/></clipPath></defs>
+<g clip-path="url(#top)"><path d="M 124 27 Q 128 25 132 27 L 224 76 Q 228 78 228 83 L 228 119 Q 228 125 223 123 L 128 73 L 33 123 Q 28 125 28 119 L 28 83 Q 28 78 32 76 Z" fill="#A24B04"/><polygon points="25,21 128,21 128,75 25,130" fill="#B95B05"/><polygon points="128,21 231,21 231,130 128,75" fill="#984304"/><polygon points="25,21 128,21 128,65 25,120" fill="#FFCB23"/><polygon points="128,21 231,21 231,120 128,65" fill="#FFAA0D"/><polygon points="25,77 65,99 25,120" fill="#FFB515"/><polygon points="231,77 191,99 231,120" fill="#F79308"/></g>
+<defs><clipPath id="middle"><path d="M 124 91 Q 128 89 132 91 L 224 140 Q 228 142 228 147 L 228 169 Q 228 175 223 173 L 174 151 L 128 177 L 82 151 L 33 173 Q 28 175 28 169 L 28 147 Q 28 142 32 140 Z"/></clipPath></defs>
+<g clip-path="url(#middle)"><path d="M 124 91 Q 128 89 132 91 L 224 140 Q 228 142 228 147 L 228 169 Q 228 175 223 173 L 174 151 L 128 177 L 82 151 L 33 173 Q 28 175 28 169 L 28 147 Q 28 142 32 140 Z" fill="#C94C06"/><polygon points="25,85 128,85 128,177 25,177" fill="#B74605"/><polygon points="128,85 231,85 231,177 128,177" fill="#983804"/><polygon points="128,89 25,140 82,151 128,166" fill="#FF9913"/><polygon points="128,89 231,140 174,151 128,166" fill="#FF820A"/><polygon points="25,140 82,151 25,173" fill="#F57508"/><polygon points="231,140 174,151 231,173" fill="#E65C05"/><polygon points="82,151 128,166 128,177" fill="#CB4B05"/><polygon points="174,151 128,166 128,177" fill="#AD3904"/></g>
+<defs><clipPath id="bottom"><path d="M 43 181 Q 40 183 44 186 L 124 229 Q 128 231 132 229 L 212 186 Q 216 183 213 181 L 174 164 L 128 190 L 82 164 Z"/></clipPath></defs>
+<g clip-path="url(#bottom)"><path d="M 43 181 Q 40 183 44 186 L 124 229 Q 128 231 132 229 L 212 186 Q 216 183 213 181 L 174 164 L 128 190 L 82 164 Z" fill="#E44D08"/><polygon points="37,158 128,158 128,234 37,234" fill="#ED580B"/><polygon points="128,158 219,158 219,234 128,234" fill="#D94706"/><polygon points="43,181 82,164 128,190 128,201" fill="#F36A0A"/><polygon points="213,181 174,164 128,190 128,201" fill="#E65A06"/></g>
 </svg>
