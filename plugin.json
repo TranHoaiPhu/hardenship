@@ -1,0 +1,62 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hardenship",
+  "displayName": "HardenShip",
+  "version": "1.0.0",
+  "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
+  "logo": "assets/logo.svg",
+  "category": "Developer Tools",
+  "keywords": [
+    "security",
+    "hardening",
+    "static-analysis",
+    "release-gate",
+    "secret-scanner",
+    "sarif",
+    "trust-boundary",
+    "packaging",
+    "devsecops"
+  ],
+  "suggestedPrompts": [
+    "Audit this repository for security vulnerabilities, exposed secrets, and weak client-side trust boundaries.",
+    "Check our dist/ build directory for leaked sourcemaps, bytecode, debug symbols, and packaging exposure.",
+    "Create a 5-layer defense-in-depth hardening plan tailored to this project's stack and release pipeline.",
+    "Refactor client-side embedded credentials and offline access checks behind a proper server trust boundary."
+  ],
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/hardenship",
+  "repository": "https://github.com/TranHoaiPhu/hardenship",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "HardenShip",
+        "shortDescription": "Source security audits, release artifact gates, and 5-layer software hardening plans",
+        "longDescription": "HardenShip pairs a zero-dependency static security and distribution scanner with focused engineering skills for coding agents. It flags client-side secret derivation, weak trust boundaries, exposed OpenAPI schemas, sourcemaps, uncompiled bytecode, debug symbols, and unsafe packaging across Python, Node/Electron/Tauri, Go, Rust, and .NET projects, outputs SARIF 2.1.0 for CI, and builds concrete 5-layer defense-in-depth hardening roadmaps.",
+        "developerName": "Tran Hoai Phu",
+        "brandColor": "#0F766E",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Scan source trees for trust-boundary flaws, unsafe execution, and secret leaks in UTF-8 and UTF-16-LE",
+          "Gate release directories against leaked sourcemaps, bytecode, debug symbols, backups, and credentials",
+          "Generate stack-aware 5-layer defense-in-depth hardening plans and CI SARIF workflows",
+          "Guide server-side authority migration for secrets, entitlements, and integrity signing"
+        ],
+        "defaultPrompt": [
+          "Run a HardenShip security audit on this repository and prioritize findings by trust-boundary impact.",
+          "Inspect our build output directory for packaging leaks and generate a release gate checklist.",
+          "Draft a 5-layer hardening plan for shipping this application safely."
+        ],
+        "websiteURL": "https://github.com/TranHoaiPhu/hardenship",
+        "supportURL": "https://github.com/TranHoaiPhu/hardenship/issues",
+        "termsOfServiceURL": "https://github.com/TranHoaiPhu/hardenship/blob/main/LICENSE",
+        "composerIcon": "./assets/logo.svg",
+        "logo": "./assets/logo.svg"
+      }
+    }
+  }
+}

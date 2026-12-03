@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="HardenShip Logo">
+  <defs>
+    <linearGradient id="hs-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#134e4a" />
+    </linearGradient>
+    <linearGradient id="hs-shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0fdfa" />
+      <stop offset="100%" stop-color="#99f6e4" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#hs-bg)" />
+  <path d="M64 20 L100 34 V63 C100 86 84.5 103.5 64 110 C43.5 103.5 28 86 28 63 V34 Z" fill="none" stroke="url(#hs-shield)" stroke-width="6.5" stroke-linejoin="round" />
+  <path d="M64 34 L88 43.5 V62 C88 78 77.5 90.5 64 95.5 C50.5 90.5 40 78 40 62 V43.5 Z" fill="#115e59" stroke="#5eead4" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M51 64 L60 73 L78 53" fill="none" stroke="#f0fdfa" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

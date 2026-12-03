@@ -1,0 +1,42 @@
+{
+  "name": "hardenship",
+  "version": "1.0.0",
+  "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/hardenship",
+  "repository": "https://github.com/TranHoaiPhu/hardenship",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "hardening",
+    "static-analysis",
+    "release-gate",
+    "sarif",
+    "devsecops"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "HardenShip",
+    "shortDescription": "Source security audits, release artifact gates, and 5-layer software hardening plans",
+    "longDescription": "HardenShip pairs a zero-dependency static security and distribution scanner with focused engineering skills for coding agents. It flags client-side secret derivation, weak trust boundaries, exposed OpenAPI schemas, sourcemaps, uncompiled bytecode, debug symbols, and unsafe packaging across Python, Node/Electron/Tauri, Go, Rust, and .NET projects.",
+    "developerName": "Tran Hoai Phu",
+    "category": "Developer Tools",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/TranHoaiPhu/hardenship",
+    "supportURL": "https://github.com/TranHoaiPhu/hardenship/issues",
+    "termsOfServiceURL": "https://github.com/TranHoaiPhu/hardenship/blob/main/LICENSE",
+    "defaultPrompt": [
+      "Run a HardenShip security audit on this repository and prioritize findings by trust-boundary impact.",
+      "Inspect our build output directory for packaging leaks and generate a release gate checklist.",
+      "Draft a 5-layer hardening plan for shipping this application safely."
+    ]
+  }
+}

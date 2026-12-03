@@ -1,0 +1,16 @@
+{
+  "name": "hardenship",
+  "description": "HardenShip defensive security auditing, release artifact gating, and software hardening plugin.",
+  "owner": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "plugins": [
+    {
+      "name": "hardenship",
+      "source": "./",
+      "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
+      "version": "1.0.0"
+    }
+  ]
+}
