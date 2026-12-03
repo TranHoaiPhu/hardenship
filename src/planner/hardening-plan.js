@@ -1,0 +1,180 @@
+import { TOOL_VERSION } from "../constants.js";
+import { scanSource } from "../scanner/source-scan.js";
+import { auditDist } from "../scanner/dist-audit.js";
+
+function stackRecommendations(stacks) {
+  const recs = {
+    layer0: [
+      "Audit every secret or credential referenced by client-side code; move upstream API keys and privileged tokens behind an authenticated backend token broker.",
+      "Enforce authorization and entitlement checks server-side using signed, short-lived claims instead of client-verified password hashes or local flags.",
+    ],
+    layer1: [],
+    layer2: [
+      "Generate a deterministic SHA-256 manifest covering every shipped file and sign it with an offline or KMS-backed Ed25519 / Sigstore key.",
+      "Pin the public verification key inside the compiled verifier and reject unsigned or mismatched manifests fail-closed.",
+    ],
+    layer3: [
+      "Bind local companion APIs strictly to 127.0.0.1 with an ephemeral port and per-session token delivered via HttpOnly cookie or isolated IPC header (never URL query parameters).",
+      "Disable interactive API schema/docs endpoints and verbose tracebacks in production builds.",
+    ],
+    layer4: [
+      "Wire `npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high` into pull-request CI and upload to GitHub Code Scanning.",
+      "Run `npx hardenship dist <dist-dir> --fail-on high` as a blocking release gate before packaging installers or publishing artifacts.",
+    ],
+  };
+
+  if (stacks.includes("python") || stacks.includes("pyinstaller") || stacks.includes("nuitka")) {
+    recs.layer1.push(
+      "Compile proprietary Python packages with Nuitka (`--standalone --no-pyi-file --python-flag=no_docstrings`) or Cython so zero product `.py`/`.pyc` bytecode ships in release archives.",
+      "Enable compiler/linker hardening (MSVC `/LTCG` `/DEBUG:NONE` or `-fvisibility=hidden -s`) and assert `product_bytecode == 0` in the release gate."
+    );
+    recs.layer2.push(
+      "Sign the Windows executable, compiled `.pyd` extensions, and installer with an organizational Authenticode certificate and RFC 3161 timestamp."
+    );
+  }
+
+  if (stacks.includes("fastapi")) {
+    recs.layer3.push(
+      "Set `docs_url=None, redoc_url=None, openapi_url=None` when running in packaged/production mode so OpenAPI schemas are not exposed."
+    );
+  }
+
+  if (stacks.includes("webview")) {
+    recs.layer3.push(
+      "Clear inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER` before creating the WebView window in packaged builds.",
+      "Serve bundled web assets from an integrity-verified in-memory archive instead of loose readable files on disk."
+    );
+  }
+
+  if (stacks.includes("electron")) {
+    recs.layer1.push(
+      "Enable ASAR packaging with integrity verification and configure Electron Fuses (`RunAsNode=false`, `EnableNodeCliInspectArguments=false`, `EnableEmbeddedAsarIntegrityValidation=true`, `OnlyLoadAppFromAsar=true`)."
+    );
+    recs.layer3.push(
+      "Lock every `BrowserWindow` to `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, and strict `Content-Security-Policy`."
+    );
+  }
+
+  if (stacks.includes("tauri")) {
+    recs.layer1.push(
+      "Configure Cargo `[profile.release]` with `strip = true`, `lto = true`, `codegen-units = 1`, and `panic = \"abort\"`."
+    );
+    recs.layer3.push(
+      "Restrict Tauri capabilities and IPC allowlists to the minimal command set required per window and enforce strict CSP in `tauri.conf.json`."
+    );
+  }
+
+  if (stacks.includes("vite") || stacks.includes("frontend")) {
+    recs.layer1.push(
+      "Disable production sourcemaps (`build.sourcemap: false`) and drop debug logs (`esbuild: { drop: ['console', 'debugger'] }`). Keep sensitive algorithms and prompts out of frontend bundles."
+    );
+  }
+
+  if (stacks.includes("rust")) {
+    recs.layer1.push(
+      "Configure `[profile.release]` with `strip = \"symbols\"`, `lto = true`, `codegen-units = 1`, and `panic = \"abort\"`."
+    );
+  }
+
+  if (stacks.includes("go")) {
+    recs.layer1.push(
+      "Build Go release binaries with `-trimpath -ldflags=\"-s -w\"` to strip symbol tables, DWARF info, and local build paths."
+    );
+  }
+
+  if (stacks.includes("dotnet")) {
+    recs.layer1.push(
+      "Publish .NET assemblies with NativeAOT (`PublishAot=true`) or trimmed ReadyToRun builds, omit `.pdb` files from shipped bundles, and Authenticode-sign assemblies."
+    );
+  }
+
+  if (stacks.includes("docker")) {
+    recs.layer1.push(
+      "Use multi-stage distroless or minimal runtime images, run as a non-root UID, and exclude build toolchains, `.git`, and secrets from final layers."
+    );
+  }
+
+  if (recs.layer1.length === 0) {
+    recs.layer1.push(
+      "Strip debug symbols, sourcemaps, development comments, and unused build artifacts before staging release packages."
+    );
+  }
+
+  return recs;
+}
+
+/**
+ * Build a 5-layer defense-in-depth hardening plan grounded in actual scan results.
+ */
+export function buildHardeningPlan(targetDir, options = {}) {
+  const sourceReport = options.sourceReport || scanSource(targetDir, options);
+  const distReport = options.distDir ? auditDist(options.distDir, options) : null;
+  const allFindings = [
+    ...sourceReport.findings,
+    ...(distReport ? distReport.findings : []),
+  ];
+
+  const stacks = sourceReport.stacks;
+  const recs = stackRecommendations(stacks);
+
+  const byLayer = {
+    layer0: allFindings.filter((f) => f.category === "secrets" || ["TB-001", "TB-002", "TB-008"].includes(f.ruleId)),
+    layer1: allFindings.filter((f) => f.category === "packaging" || ["PKG-001", "PKG-002", "PKG-003", "PKG-004", "PKG-005"].includes(f.ruleId)),
+    layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "PKG-006"].includes(f.ruleId)),
+    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007"].includes(f.ruleId)),
+    layer4: [],
+  };
+
+  return {
+    tool: "hardenship",
+    version: TOOL_VERSION,
+    target: sourceReport.target,
+    stacks,
+    sourceScore: sourceReport.score,
+    distScore: distReport ? distReport.score : null,
+    summary: sourceReport.summary,
+    distSummary: distReport ? distReport.summary : null,
+    layers: [
+      {
+        id: "layer-0",
+        name: "Layer 0: Trust Boundaries & Server Authority",
+        principle: "Obfuscation raises analysis cost; only an authoritative trust boundary keeps a secret.",
+        findingsCount: byLayer.layer0.length,
+        findings: byLayer.layer0.slice(0, 15),
+        actions: recs.layer0,
+      },
+      {
+        id: "layer-1",
+        name: "Layer 1: Build Compilation, Symbol Stripping & Bundle Hygiene",
+        principle: "Never ship raw source, bytecode, sourcemaps, or debug symbols in production artifacts.",
+        findingsCount: byLayer.layer1.length,
+        findings: byLayer.layer1.slice(0, 15),
+        actions: recs.layer1,
+      },
+      {
+        id: "layer-2",
+        name: "Layer 2: Cryptographic Signing & Artifact Integrity",
+        principle: "Verify executable and manifest authenticity fail-closed before trusting local state.",
+        findingsCount: byLayer.layer2.length,
+        findings: byLayer.layer2.slice(0, 15),
+        actions: recs.layer2,
+      },
+      {
+        id: "layer-3",
+        name: "Layer 3: Runtime, Session & Local IPC Hardening",
+        principle: "Minimize local attack surface across loopback APIs, WebViews, headers, and deserializers.",
+        findingsCount: byLayer.layer3.length,
+        findings: byLayer.layer3.slice(0, 15),
+        actions: recs.layer3,
+      },
+      {
+        id: "layer-4",
+        name: "Layer 4: Automated CI/CD Release Gates",
+        principle: "Prevent hardening regressions automatically on every pull request and release cut.",
+        findingsCount: byLayer.layer4.length,
+        findings: [],
+        actions: recs.layer4,
+      },
+    ],
+  };
+}

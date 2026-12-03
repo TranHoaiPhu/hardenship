@@ -1,0 +1,219 @@
+import fs from "node:fs";
+import path from "node:path";
+
+const DIRECT_MANIFESTS = [
+  "package.json",
+  "plugin.json",
+  "gemini-extension.json",
+  ".claude-plugin/plugin.json",
+  ".codex-plugin/plugin.json",
+  ".cursor-plugin/plugin.json",
+];
+
+const MARKETPLACE_MANIFESTS = [
+  ".claude-plugin/marketplace.json",
+  ".agents/plugins/marketplace.json",
+];
+
+const SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MD_LINK_RE = /!?\[[^\]]*\]\(([^)]+)\)/g;
+
+function parseFrontmatter(markdown) {
+  const lines = markdown.split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") {
+    return { error: "missing opening --- frontmatter delimiter" };
+  }
+  let end = -1;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "---") {
+      end = i;
+      break;
+    }
+  }
+  if (end === -1) {
+    return { error: "missing closing --- frontmatter delimiter" };
+  }
+  const fields = {};
+  let currentKey = null;
+  for (let i = 1; i < end; i += 1) {
+    const line = lines[i];
+    const match = /^([a-zA-Z0-9_-]+):\s*(.*)$/.exec(line);
+    if (match) {
+      currentKey = match[1];
+      const val = match[2].trim();
+      fields[currentKey] = val === ">-" || val === "|" ? "" : val.replace(/^["']|["']$/g, "");
+    } else if (currentKey && /^\s+/.test(line)) {
+      fields[currentKey] = `${fields[currentKey]} ${line.trim()}`.trim();
+    }
+  }
+  return { fields, bodyLines: lines.slice(end + 1) };
+}
+
+function stripCodeFences(lines) {
+  const out = [];
+  let inFence = false;
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) {
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+/**
+ * Validate multi-harness manifests, skill frontmatter, Markdown links, and hooks JSON.
+ */
+export function validatePluginRepository(rootDir) {
+  const root = path.resolve(rootDir);
+  const errors = [];
+  const checks = [];
+
+  const pkgPath = path.join(root, "package.json");
+  if (!fs.existsSync(pkgPath)) {
+    return { ok: false, checks: [], errors: ["package.json not found"] };
+  }
+
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  } catch (err) {
+    return { ok: false, checks: [], errors: [`package.json invalid JSON: ${err.message}`] };
+  }
+
+  const expectedName = pkg.name;
+  const expectedVersion = pkg.version;
+
+  // 1. Validate direct manifests and name/version parity.
+  for (const rel of DIRECT_MANIFESTS) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) {
+      errors.push(`Missing manifest: ${rel}`);
+      continue;
+    }
+    try {
+      const data = JSON.parse(fs.readFileSync(full, "utf8"));
+      if (data.name !== expectedName) {
+        errors.push(`${rel}: name "${data.name}" does not match package.json "${expectedName}"`);
+      }
+      if (data.version !== expectedVersion) {
+        errors.push(`${rel}: version "${data.version}" does not match package.json "${expectedVersion}"`);
+      }
+      if (data.logo && !fs.existsSync(path.join(root, data.logo))) {
+        errors.push(`${rel}: referenced logo missing (${data.logo})`);
+      }
+      if (data.contextFileName && !fs.existsSync(path.join(root, data.contextFileName))) {
+        errors.push(`${rel}: referenced contextFileName missing (${data.contextFileName})`);
+      }
+      checks.push(`manifest:${rel}`);
+    } catch (err) {
+      errors.push(`${rel}: invalid JSON (${err.message})`);
+    }
+  }
+
+  // 2. Validate marketplace manifests.
+  for (const rel of MARKETPLACE_MANIFESTS) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) {
+      errors.push(`Missing marketplace manifest: ${rel}`);
+      continue;
+    }
+    try {
+      const data = JSON.parse(fs.readFileSync(full, "utf8"));
+      if (!Array.isArray(data.plugins) || data.plugins.length === 0) {
+        errors.push(`${rel}: plugins array is missing or empty`);
+      } else {
+        const entry = data.plugins.find((p) => p.name === expectedName);
+        if (!entry) {
+          errors.push(`${rel}: no plugin entry named "${expectedName}"`);
+        } else if (entry.version !== expectedVersion) {
+          errors.push(`${rel}: entry version "${entry.version}" != "${expectedVersion}"`);
+        }
+      }
+      checks.push(`marketplace:${rel}`);
+    } catch (err) {
+      errors.push(`${rel}: invalid JSON (${err.message})`);
+    }
+  }
+
+  // 3. Validate hooks/hooks.json if present.
+  const hooksPath = path.join(root, "hooks", "hooks.json");
+  if (fs.existsSync(hooksPath)) {
+    try {
+      const hooks = JSON.parse(fs.readFileSync(hooksPath, "utf8"));
+      if (!hooks || typeof hooks.hooks !== "object") {
+        errors.push("hooks/hooks.json: missing top-level 'hooks' object");
+      } else {
+        checks.push("hooks:hooks/hooks.json");
+      }
+    } catch (err) {
+      errors.push(`hooks/hooks.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  // 4. Validate skills/*/SKILL.md frontmatter, length, and relative links.
+  const skillsDir = path.join(root, "skills");
+  if (!fs.existsSync(skillsDir)) {
+    errors.push("Missing skills/ directory");
+  } else {
+    const entries = fs.readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory());
+    if (entries.length === 0) {
+      errors.push("skills/ contains no skill directories");
+    }
+    for (const entry of entries) {
+      const skillFile = path.join(skillsDir, entry.name, "SKILL.md");
+      if (!fs.existsSync(skillFile)) {
+        errors.push(`skills/${entry.name}: missing SKILL.md`);
+        continue;
+      }
+      const content = fs.readFileSync(skillFile, "utf8");
+      const lineCount = content.split(/\r?\n/).length;
+      if (lineCount > 500) {
+        errors.push(`skills/${entry.name}/SKILL.md: ${lineCount} lines exceeds 500-line budget`);
+      }
+      const parsed = parseFrontmatter(content);
+      if (parsed.error) {
+        errors.push(`skills/${entry.name}/SKILL.md: ${parsed.error}`);
+        continue;
+      }
+      const { name, description } = parsed.fields;
+      if (name !== entry.name) {
+        errors.push(`skills/${entry.name}/SKILL.md: frontmatter name "${name}" does not match folder "${entry.name}"`);
+      }
+      if (!SKILL_NAME_RE.test(name || "")) {
+        errors.push(`skills/${entry.name}/SKILL.md: invalid kebab-case name "${name}"`);
+      }
+      if (!description || !description.startsWith("Use when")) {
+        errors.push(`skills/${entry.name}/SKILL.md: description should start with "Use when..."`);
+      }
+
+      // Check relative Markdown links outside code fences.
+      const prose = stripCodeFences(parsed.bodyLines).join("\n");
+      let match;
+      MD_LINK_RE.lastIndex = 0;
+      while ((match = MD_LINK_RE.exec(prose)) !== null) {
+        const target = match[1].trim().split("#")[0];
+        if (!target || /^(?:https?:|mailto:|#)/i.test(target)) {
+          continue;
+        }
+        const resolved = path.resolve(path.dirname(skillFile), target);
+        if (!fs.existsSync(resolved)) {
+          errors.push(`skills/${entry.name}/SKILL.md: broken link "${target}"`);
+        }
+      }
+      checks.push(`skill:${entry.name}`);
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    name: expectedName,
+    version: expectedVersion,
+    checks,
+    errors,
+  };
+}

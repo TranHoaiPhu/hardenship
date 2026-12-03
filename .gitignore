@@ -1,0 +1,7 @@
+node_modules/
+*.tgz
+*.log
+*.sarif
+coverage/
+.DS_Store
+Thumbs.db

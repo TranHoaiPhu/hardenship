@@ -1,0 +1,296 @@
+import fs from "node:fs";
+import path from "node:path";
+import { SEVERITY_ORDER, TOOL_VERSION } from "../constants.js";
+import {
+  createIgnoreMatcher,
+  loadIgnorePatterns,
+  scanFileChunksDualEncoding,
+  walkFiles,
+} from "../utils/fs-walk.js";
+import { SECRET_PATTERNS } from "./rules.js";
+import { computeHardeningScore, summarizeBySeverity } from "./source-scan.js";
+
+const ARTIFACT_CHECKS = [
+  {
+    id: "DIST-001",
+    title: "JavaScript/CSS sourcemap shipped in release output",
+    severity: "high",
+    cwe: "CWE-540",
+    owasp: "A05:2021",
+    test: (rel) => /\.(?:js|mjs|cjs|css)\.map$/i.test(rel),
+    remediation: "Disable sourcemaps in production bundler configs or move .map files to an internal symbol server excluded from dist/.",
+  },
+  {
+    id: "DIST-002",
+    title: "Debug symbol file shipped in release output",
+    severity: "high",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    test: (rel) => /\.(?:pdb|dwp|dwarf|dbg)$/i.test(rel) || /\.dsym\//i.test(rel),
+    remediation: "Strip debug symbols during release builds and archive .pdb/.dSYM files outside the distributed package.",
+  },
+  {
+    id: "DIST-003",
+    title: "Environment or secret configuration file shipped in release output",
+    severity: "critical",
+    cwe: "CWE-200",
+    owasp: "A02:2021",
+    test: (rel) => {
+      const base = path.basename(rel).toLowerCase();
+      return (base === ".env" || (base.startsWith(".env.") && !base.endsWith(".example") && !base.endsWith(".sample")))
+        || /\.(?:key|p12|pfx|jks|keystore)$/i.test(base);
+    },
+    remediation: "Never bundle .env files or private keystores inside release artifacts; configure runtime secrets via host secret stores.",
+  },
+  {
+    id: "DIST-004",
+    title: "Raw source code file shipped in release output",
+    severity: "medium",
+    cwe: "CWE-540",
+    owasp: "A05:2021",
+    test: (rel) => /\.(?:ts|tsx|cs|go|rs|java|kt|cpp|cc|c)$/i.test(rel) && !rel.endsWith(".d.ts"),
+    remediation: "Compile auxiliary source files into binaries/assemblies during CI and exclude raw source extensions from release staging.",
+  },
+  {
+    id: "DIST-005",
+    title: "Backup, temporary, or live log artifact leaked into release output",
+    severity: "medium",
+    cwe: "CWE-530",
+    owasp: "A05:2021",
+    test: (rel) => {
+      const base = path.basename(rel).toLowerCase();
+      return /\.bak(?:[^/]*)?$/i.test(base) || /\.(?:orig|tmp|swp|log|sqlite|sqlite3|db)$/i.test(base);
+    },
+    remediation: "Build release artifacts from a clean git checkout in an isolated staging directory; never package live install or data folders.",
+  },
+  {
+    id: "DIST-006",
+    title: "Version-control metadata directory shipped in release output",
+    severity: "high",
+    cwe: "CWE-527",
+    owasp: "A05:2021",
+    test: (rel) => /(?:^|\/)\.git\//i.test(rel),
+    remediation: "Exclude .git/ from distribution archives so full repository history and metadata are never shipped.",
+  },
+  {
+    id: "DIST-007",
+    title: "Product Python bytecode or source files shipped uncompiled",
+    severity: "high",
+    cwe: "CWE-656",
+    owasp: "A05:2021",
+    test: (rel, options) => {
+      const productPackages = options.productPackages || [];
+      if (productPackages.length === 0) {
+        return false;
+      }
+      if (!/\.(?:py|pyc|pyo)$/i.test(rel)) {
+        return false;
+      }
+      const lower = rel.toLowerCase();
+      return productPackages.some((pkg) => {
+        const p = pkg.toLowerCase();
+        return lower.startsWith(`${p}/`) || lower.includes(`/${p}/`) || lower.endsWith(`/${p}.py`) || lower.endsWith(`/${p}.pyc`);
+      });
+    },
+    remediation: "Compile product packages with Nuitka or Cython before staging and assert zero product .py/.pyc files remain in dist/.",
+  },
+];
+
+const TEXT_SCAN_EXTENSIONS = new Set([
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".json",
+  ".html",
+  ".htm",
+  ".css",
+  ".xml",
+  ".yml",
+  ".yaml",
+  ".toml",
+  ".ini",
+  ".cfg",
+  ".txt",
+  ".md",
+  ".env",
+  ".py",
+  ".cs",
+  ".sh",
+  ".ps1",
+  ".bat",
+  ".cmd",
+  ".config",
+  ".properties",
+]);
+
+const MANIFEST_NAMES = new Set([
+  "files.sha256",
+  "sha256sums",
+  "sha256sums.txt",
+  "checksums.txt",
+  "manifest.sha256",
+]);
+
+const SIGNATURE_EXTENSIONS = new Set([".sig", ".asc", ".minisig", ".p7s"]);
+
+/**
+ * Audit a release/dist directory for packaging exposure, leaked secrets, and missing integrity artifacts.
+ * Purely defensive surface inspection: does not disassemble or decompile binaries.
+ */
+export function auditDist(distDir, options = {}) {
+  const startedAt = Date.now();
+  const rootDir = path.resolve(distDir);
+  if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
+    throw new Error(`Distribution directory does not exist: ${rootDir}`);
+  }
+
+  const ignorePatterns = [
+    ...loadIgnorePatterns(rootDir),
+    ...(options.ignore || []),
+  ];
+  const ignoreMatcher = createIgnoreMatcher(ignorePatterns);
+
+  // Do NOT skip dist/build/out/.git inside the target dist folder; inspect everything packaged.
+  const files = walkFiles(rootDir, {
+    skipDirs: new Set(),
+    ignoreMatcher,
+    includeHiddenDirs: true,
+  });
+
+  const findings = [];
+  const extensionCounts = {};
+  let hasIntegrityManifest = false;
+  let hasDetachedSignature = false;
+  let textFilesScanned = 0;
+  let skippedOversized = 0;
+
+  for (const file of files) {
+    const base = path.basename(file.relPosix).toLowerCase();
+    const ext = path.extname(base) || "(none)";
+    extensionCounts[ext] = (extensionCounts[ext] || 0) + 1;
+
+    if (MANIFEST_NAMES.has(base)) {
+      hasIntegrityManifest = true;
+    }
+    if (SIGNATURE_EXTENSIONS.has(ext)) {
+      hasDetachedSignature = true;
+    }
+
+    // 1. Artifact surface checks.
+    for (const check of ARTIFACT_CHECKS) {
+      if (check.test(file.relPosix, options)) {
+        findings.push({
+          ruleId: check.id,
+          title: check.title,
+          category: "packaging",
+          severity: check.severity,
+          cwe: check.cwe,
+          owasp: check.owasp,
+          file: file.relPosix,
+          line: 1,
+          detail: `Packaged artifact matched ${check.id}: ${file.relPosix}`,
+          remediation: check.remediation,
+        });
+      }
+    }
+
+    // 2. Dual-encoding chunked secret scan on readable text/bundle/config artifacts.
+    if (TEXT_SCAN_EXTENSIONS.has(ext) || base.startsWith(".env")) {
+      const seenForFile = new Set();
+      const result = scanFileChunksDualEncoding(file.absPath, (text, encoding, byteOffset) => {
+        for (const pattern of SECRET_PATTERNS) {
+          const dedupeKey = `${pattern.id}:${pattern.name}:${encoding}`;
+          if (seenForFile.has(dedupeKey)) {
+            continue;
+          }
+          pattern.regex.lastIndex = 0;
+          let match;
+          while ((match = pattern.regex.exec(text)) !== null) {
+            if (pattern.validateMatch && !pattern.validateMatch(match)) {
+              continue;
+            }
+            seenForFile.add(dedupeKey);
+            findings.push({
+              ruleId: pattern.id,
+              title: `${pattern.name} in packaged artifact`,
+              category: "secrets",
+              severity: pattern.severity,
+              cwe: pattern.cwe,
+              owasp: pattern.owasp,
+              file: file.relPosix,
+              line: 1,
+              detail: `${pattern.name} found in release file (${encoding}, near byte ${byteOffset}, value redacted).`,
+              remediation: pattern.remediation,
+            });
+            break;
+          }
+        }
+        return false;
+      });
+      if (result.scanned) {
+        textFilesScanned += 1;
+      } else if (result.reason === "exceeds_limit") {
+        skippedOversized += 1;
+      }
+    }
+  }
+
+  // 3. Release integrity checks (only when the folder actually contains deliverables).
+  if (files.length > 0 && !options.skipIntegrityCheck) {
+    if (!hasIntegrityManifest) {
+      findings.push({
+        ruleId: "DIST-008",
+        title: "Missing SHA-256 release integrity manifest",
+        category: "integrity",
+        severity: "medium",
+        cwe: "CWE-354",
+        owasp: "A08:2021",
+        file: ".",
+        line: 1,
+        detail: "No SHA-256 checksum manifest (e.g., files.sha256 or SHA256SUMS) found at distribution root.",
+        remediation: "Generate a deterministic SHA-256 manifest covering every shipped file during CI packaging.",
+      });
+    }
+    if (hasIntegrityManifest && !hasDetachedSignature) {
+      findings.push({
+        ruleId: "DIST-009",
+        title: "Integrity manifest lacks cryptographic signature",
+        category: "integrity",
+        severity: "medium",
+        cwe: "CWE-345",
+        owasp: "A08:2021",
+        file: ".",
+        line: 1,
+        detail: "Found checksum manifest without a detached signature (.sig/.asc/.minisig); an attacker who modifies the host can rewrite unsigned hashes.",
+        remediation: "Sign the checksum manifest with an offline/HSM-backed Ed25519 or Sigstore key and pin the public key inside the verifier.",
+      });
+    }
+  }
+
+  findings.sort((a, b) => {
+    const sevDiff = (SEVERITY_ORDER[b.severity] ?? 0) - (SEVERITY_ORDER[a.severity] ?? 0);
+    if (sevDiff !== 0) {
+      return sevDiff;
+    }
+    return a.file.localeCompare(b.file);
+  });
+
+  return {
+    mode: "dist-audit",
+    tool: "hardenship",
+    version: TOOL_VERSION,
+    target: rootDir,
+    stats: {
+      totalFiles: files.length,
+      textFilesScanned,
+      skippedOversized,
+      hasIntegrityManifest,
+      hasDetachedSignature,
+      extensionCounts,
+      durationMs: Date.now() - startedAt,
+    },
+    score: computeHardeningScore(findings),
+    summary: summarizeBySeverity(findings),
+    findings,
+  };
+}

@@ -1,0 +1,86 @@
+{
+  "name": "hardenship",
+  "version": "1.0.0",
+  "description": "Defensive source-code security scanner, release-artifact hygiene gate, and layered software hardening plugin for coding agents.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./scanner": "./src/scanner/source-scan.js",
+    "./dist-audit": "./src/scanner/dist-audit.js",
+    "./planner": "./src/planner/hardening-plan.js"
+  },
+  "bin": {
+    "hardenship": "./bin/hardenship.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "agents/",
+    "commands/",
+    "rules/",
+    "hooks/",
+    "assets/",
+    "docs/",
+    "plugin.json",
+    "gemini-extension.json",
+    "AGENTS.md",
+    "GEMINI.md",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".cursor-plugin/",
+    ".agents/",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "validate": "node bin/hardenship.js doctor .",
+    "self-scan": "node bin/hardenship.js scan . --fail-on high",
+    "check": "npm run validate && npm test && npm run self-scan"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "security",
+    "hardening",
+    "static-analysis",
+    "sast",
+    "sarif",
+    "release-gate",
+    "secret-scanner",
+    "agent-skills",
+    "claude-code",
+    "claude-code-plugin",
+    "cursor-plugin",
+    "codex-plugin",
+    "gemini-cli",
+    "antigravity",
+    "opencode",
+    "devsecops",
+    "appsec",
+    "packaging"
+  ],
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/TranHoaiPhu/hardenship#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TranHoaiPhu/hardenship.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TranHoaiPhu/hardenship/issues"
+  },
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

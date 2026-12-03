@@ -1,0 +1,4 @@
+# Test fixtures intentionally contain synthetic vulnerable patterns.
+tests/**
+*.sarif
+*.tgz

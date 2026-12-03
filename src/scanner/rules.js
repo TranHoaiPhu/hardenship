@@ -1,0 +1,362 @@
+import { shannonEntropy } from "../utils/fs-walk.js";
+
+// Pattern fragments are joined dynamically so rule definitions do not match themselves.
+const P = (...parts) => parts.join("");
+
+const PLACEHOLDER_RE = /(?:example|sample|placeholder|changeme|your[_-]|dummy|fake|test[_-]?key|redacted|xxxx|000000|123456|abcdef)/i;
+
+function isLikelySecretValue(value) {
+  if (!value || value.length < 16) {
+    return false;
+  }
+  if (PLACEHOLDER_RE.test(value)) {
+    return false;
+  }
+  if (!/[0-9_\-./+=~]/.test(value)) {
+    return false;
+  }
+  return shannonEntropy(value) >= 3.2;
+}
+
+/**
+ * Secret signatures used across both source scans and release artifact audits.
+ * Matched raw values are never emitted in reports.
+ */
+export const SECRET_PATTERNS = [
+  {
+    id: "SEC-001",
+    name: "GitHub Personal Access Token",
+    severity: "critical",
+    cwe: "CWE-798",
+    owasp: "A02:2021",
+    regex: new RegExp(P("(?<![A-Za-z0-9_])(?:gh", "p_|gh", "o_|gh", "u_|gh", "s_|github_", "pat_)[A-Za-z0-9_]{20,}"), "g"),
+    remediation: "Revoke the token immediately, remove it from git history, and inject credentials at runtime from a secret manager or CI environment.",
+  },
+  {
+    id: "SEC-001",
+    name: "GitLab Personal Access Token",
+    severity: "critical",
+    cwe: "CWE-798",
+    owasp: "A02:2021",
+    regex: new RegExp(P("(?<![A-Za-z0-9_])gl", "pat-[A-Za-z0-9_\\-]{20,}"), "g"),
+    remediation: "Revoke the GitLab token immediately and load tokens exclusively from protected CI/CD variables.",
+  },
+  {
+    id: "SEC-001",
+    name: "Cloud / LLM Provider API Key",
+    severity: "critical",
+    cwe: "CWE-798",
+    owasp: "A02:2021",
+    regex: new RegExp(P("(?<![A-Za-z0-9_\\-])(?:sk", "-(?:proj-|ant-)?[A-Za-z0-9_\\-]{20,}|AK", "IA[0-9A-Z]{16}|AI", "za[0-9A-Za-z_\\-]{30,}|xox", "[baprs]-[0-9A-Za-z\\-]{18,}|npm", "_[A-Za-z0-9]{30,}|pypi", "-[A-Za-z0-9_\\-]{30,})"), "g"),
+    remediation: "Rotate the exposed API key immediately and broker upstream API access through an authenticated backend service.",
+  },
+  {
+    id: "SEC-002",
+    name: "Embedded Private Key Block",
+    severity: "critical",
+    cwe: "CWE-321",
+    owasp: "A02:2021",
+    regex: new RegExp(P("-----BEGIN ", "(?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"), "g"),
+    remediation: "Remove private key material from source and build outputs; store signing keys in HSM, KMS, or OS-protected keystores (DPAPI/Keychain).",
+  },
+  {
+    id: "SEC-003",
+    name: "Hardcoded Credential Literal",
+    severity: "high",
+    cwe: "CWE-798",
+    owasp: "A02:2021",
+    regex: /(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?token|secret[_-]?key|db[_-]?password|passwd|password)\s*[:=]\s*["']([^"'\s]{16,128})["']/gi,
+    validateMatch: (match) => isLikelySecretValue(match[1]),
+    remediation: "Move secrets out of source code and static configs into runtime environment variables or a server-side token broker.",
+  },
+];
+
+/**
+ * Line-oriented and file-oriented defensive security & hardening rules.
+ */
+export const SOURCE_RULES = [
+  // Trust Boundaries (TB)
+  {
+    id: "TB-001",
+    title: "Client-side embedded key derivation or obfuscated secret unpacking",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-321",
+    owasp: "A02:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".cs", ".go", ".rs"],
+    mode: "file",
+    check(content) {
+      const kdfRe = new RegExp(P("(?:PBKDF", "2HMAC|pbkdf", "2_hmac|Fer", "net\\(|AES", "GCM\\(|createDecipher", "iv|CryptoJS\\.AES\\.decrypt)"), "i");
+      const materialRe = new RegExp(P("(?:_(?:P|S|B|KEY|SALT|BLOB|PASSPHRASE)\\s*=\\s*(?:\\(\\s*\\d+(?:\\s*,\\s*\\d+){7,}\\s*\\)|b[\"'][^\"']{12,}[\"']|[\"'][0-9a-f]{24,}[\"'])|def\\s+_un", "mask\\b|function\\s+un", "mask\\b)"), "i");
+      if (kdfRe.test(content) && materialRe.test(content)) {
+        const line = findFirstLine(content, kdfRe);
+        return [{ line, detail: "Key derivation/decryption routine paired with embedded static key/salt material in client code." }];
+      }
+      return [];
+    },
+    remediation: "Obfuscating key material in client code does not create a secret boundary. Move credentials to an authenticated server API or use user-supplied short-lived tokens.",
+  },
+  {
+    id: "TB-002",
+    title: "Client-side hardcoded password digest or local privilege hash",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-259",
+    owasp: "A07:2021",
+    extensions: [".py", ".js", ".ts", ".cs", ".go", ".rs", ".java"],
+    mode: "file",
+    check(content) {
+      const hasHashFunc = /(?:pbkdf2_hmac|scrypt|bcrypt\.checkpw|argon2|compare_digest|timingSafeEqual)/i.test(content);
+      const hasHardcodedHexHash = /["'][0-9a-f]{64}["']/i.test(content);
+      const passwordDeclRe = /\b(?:_PASSWORDS|PASSWORD_HASH|ADMIN_HASH|DEV_PASSWORD)\b\s*[:=]/;
+      if (hasHashFunc && hasHardcodedHexHash && passwordDeclRe.test(content)) {
+        const line = findFirstLine(content, passwordDeclRe);
+        return [{ line, detail: "Hardcoded password digest verified locally on the client." }];
+      }
+      return [];
+    },
+    remediation: "Verify privileged roles on an authoritative backend and issue signed, short-lived session claims rather than verifying local password hashes inside client binaries.",
+  },
+  {
+    id: "TB-003",
+    title: "TLS certificate verification disabled or insecure plaintext crypto fallback",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-295",
+    owasp: "A02:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".rs", ".cs", ".java", ".sh", ".ps1"],
+    mode: "line",
+    regex: /(?:verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0|scheme['"]?\s*[:=]\s*['"]plain['"])/,
+    detail: "TLS verification bypass or plaintext fallback weakens transport/storage confidentiality and integrity.",
+    remediation: "Enforce strict TLS certificate verification and fail closed instead of falling back to plaintext storage when OS keystores (DPAPI/Keychain) are unavailable.",
+  },
+  {
+    id: "TB-004",
+    title: "Unsigned release manifest or update bypass permitted",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-494",
+    owasp: "A08:2021",
+    extensions: [".py", ".js", ".ts", ".go", ".rs", ".cs"],
+    mode: "line",
+    regex: new RegExp(P("(?:accepting\\s+unsigned", "\\s+manifest|skip", "Signature\\s*[:=]\\s*true|verify", "Signature\\s*[:=]\\s*false|allow", "Unsigned\\s*[:=]\\s*true)"), "i"),
+    detail: "Updater or manifest loader explicitly permits unsigned artifacts.",
+    remediation: "Require cryptographic signature verification (Ed25519 / Authenticode / Sigstore) unconditionally on every update feed and remove unsigned exemptions.",
+  },
+  {
+    id: "TB-005",
+    title: "Session or API token passed in URL query parameter",
+    category: "trust-boundary",
+    severity: "medium",
+    cwe: "CWE-598",
+    owasp: "A07:2021",
+    extensions: [".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".cs"],
+    mode: "line",
+    regex: /(?:query_params\.get\(\s*["'](?:k|token|api_key|auth|secret)["']\s*\)|req\.query\.(?:token|api_key|apiKey|auth)\b|[?&](?:k|token|api_key|access_token)=\$\{|[?&](?:k|token|api_key|access_token)=\{)/,
+    detail: "Credentials in URL query strings leak into browser history, WebView profiles, Referer headers, and access logs.",
+    remediation: "Pass session tokens exclusively via HttpOnly SameSite=Strict cookies or Authorization/custom headers injected over an isolated bridge.",
+  },
+  {
+    id: "TB-006",
+    title: "API documentation / OpenAPI schema or debug server enabled unconditionally",
+    category: "trust-boundary",
+    severity: "medium",
+    cwe: "CWE-215",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
+    mode: "line",
+    regex: /(?:docs_url\s*=\s*["'][^"']+["']|openapi_url\s*=\s*["'][^"']+["']|app\.run\([^)]*debug\s*=\s*True|\bDEBUG\s*=\s*True\b)/,
+    detail: "Production builds that expose OpenAPI/Swagger or debug mode disclose full route contracts, schemas, and internal stack traces.",
+    remediation: "Gate docs_url, openapi_url, and debug flags behind an explicit development-only environment check and force them off in frozen/production builds.",
+  },
+  {
+    id: "TB-007",
+    title: "Unsafe deserialization or dynamic code execution",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-502",
+    owasp: "A08:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
+    mode: "line",
+    regex: /(?:\bpickle\.loads?\(|\byaml\.load\([^)]*(?!Loader\s*=\s*yaml\.SafeLoader)[^)]*\)|\bmarshal\.loads\(|(?<![.\w])eval\((?!["']use strict["'])|\bnew\s+Function\(|subprocess\.(?:run|Popen|call)\([^)]*shell\s*=\s*True)/,
+    detail: "Unsafe deserialization, eval, or shell=True enables arbitrary code/command execution on untrusted input.",
+    remediation: "Use JSON or yaml.safe_load, pass argument arrays to subprocess with shell=False, and remove eval/new Function calls.",
+  },
+  {
+    id: "TB-008",
+    title: "Wildcard CORS origin combined with credentials",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-942",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".go", ".rs", ".cs"],
+    mode: "file",
+    check(content) {
+      if (/(?:allow_origins\s*=\s*\[\s*["']\*["']\s*\]|origin\s*:\s*["']\*["'])/.test(content) &&
+          /(?:allow_credentials\s*=\s*True|credentials\s*:\s*true)/.test(content)) {
+        const line = findFirstLine(content, /(?:allow_origins|origin\s*:)/);
+        return [{ line, detail: "Wildcard CORS policy paired with credentials enabled exposes authenticated endpoints to cross-origin callers." }];
+      }
+      return [];
+    },
+    remediation: "Restrict CORS origins to an explicit allowlist of trusted origins and disable credentials for public endpoints.",
+  },
+
+  // Packaging & Build Hardening (PKG)
+  {
+    id: "PKG-001",
+    title: "Frontend sourcemaps enabled in production bundler config",
+    category: "packaging",
+    severity: "high",
+    cwe: "CWE-540",
+    owasp: "A05:2021",
+    filenameRegex: /(?:vite|webpack|rollup|esbuild|next|nuxt|tsconfig)\.config\.|^tsconfig.*\.json$/i,
+    mode: "line",
+    regex: /(?:"?sourcemap"?\s*:\s*(?:true|["'](?:inline|both|hidden)["'])|"?sourceMap"?\s*:\s*true|\bdevtool\s*:\s*["'](?:source-map|inline-source-map|eval-source-map)["'])/,
+    detail: "Shipping JavaScript/TypeScript sourcemaps reconstructs full original frontend source code directly from production assets.",
+    remediation: "Set sourcemap: false (or devtool: false) for shipped builds; if crash symbolication is needed, upload private sourcemaps to an internal collector and strip them from dist/.",
+  },
+  {
+    id: "PKG-002",
+    title: "Vite/esbuild production config does not strip console or debugger statements",
+    category: "packaging",
+    severity: "low",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    filenameRegex: /^vite\.config\.(?:js|ts|mjs|cjs)$/i,
+    mode: "file",
+    check(content) {
+      if (!/drop\s*:\s*\[[^\]]*debugger/i.test(content) && !/drop_console\s*:\s*true/i.test(content)) {
+        return [{ line: 1, detail: "Vite production build retains console logs and debugger statements unless esbuild.drop is configured." }];
+      }
+      return [];
+    },
+    remediation: "Add `esbuild: { drop: ['console', 'debugger'] }` in vite.config to strip noisy diagnostics from production bundles.",
+  },
+  {
+    id: "PKG-003",
+    title: "PyInstaller build spec without native AOT compilation gate",
+    category: "packaging",
+    severity: "medium",
+    cwe: "CWE-656",
+    owasp: "A05:2021",
+    extensions: [".spec"],
+    mode: "file",
+    check(content) {
+      if (/\bAnalysis\s*\(/.test(content) && !/(?:nuitka|cython|\.pyd|compiled)/i.test(content)) {
+        const line = findFirstLine(content, /\bAnalysis\s*\(/);
+        return [{ line, detail: "PyInstaller bundles Python modules as readable .pyc bytecode archives (PyInstaller 6+ removed bytecode encryption)." }];
+      }
+      return [];
+    },
+    remediation: "Compile proprietary Python packages to native extensions or standalone binaries via Nuitka (--standalone --no-pyi-file --python-flag=no_docstrings) or Cython, and gate releases on product_bytecode == 0.",
+  },
+  {
+    id: "PKG-004",
+    title: "Insecure Electron BrowserWindow or packaging configuration",
+    category: "packaging",
+    severity: "critical",
+    cwe: "CWE-749",
+    owasp: "A05:2021",
+    extensions: [".js", ".ts", ".mjs", ".cjs", ".json"],
+    mode: "line",
+    regex: /(?:\bnodeIntegration\s*:\s*true\b|\bcontextIsolation\s*:\s*false\b|\bwebSecurity\s*:\s*false\b|\ballowRunningInsecureContent\s*:\s*true\b|"asar"\s*:\s*false)/,
+    detail: "Weak Electron webPreferences or disabled ASAR exposes Node.js primitives to renderer XSS and ships unpackaged source.",
+    remediation: "Enforce contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, ASAR integrity checks, and Electron Fuses in production builds.",
+  },
+  {
+    id: "PKG-005",
+    title: "Rust Cargo.toml release profile missing symbol strip or LTO hardening",
+    category: "packaging",
+    severity: "low",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    filenameRegex: /^cargo\.toml$/i,
+    mode: "file",
+    check(content) {
+      if (/\[package\]/.test(content) && (!/\[profile\.release\]/.test(content) || !/\bstrip\s*=/.test(content))) {
+        return [{ line: 1, detail: "Cargo.toml does not set `strip = true` and `lto = true` under `[profile.release]`, shipping full symbol tables in release binaries." }];
+      }
+      return [];
+    },
+    remediation: "Configure `[profile.release]` with `strip = true`, `lto = true`, `codegen-units = 1`, and `panic = \"abort\"` for hardened release builds.",
+  },
+  {
+    id: "PKG-006",
+    title: "Unverified curl-pipe-shell supply-chain command in scripts or CI",
+    category: "packaging",
+    severity: "high",
+    cwe: "CWE-494",
+    owasp: "A08:2021",
+    extensions: [".sh", ".bash", ".yml", ".yaml", ".dockerfile", ".ps1"],
+    filenameRegex: /^(?:dockerfile|makefile)$/i,
+    mode: "line",
+    regex: /(?:curl\s+[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash)\b|wget\s+[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash)\b|Invoke-Expression\s*\(\s*\(New-Object|iwr\s+[^\n|]*\|\s*iex\b)/i,
+    detail: "Piping remote network scripts straight into a shell skips checksum and signature verification.",
+    remediation: "Download version-pinned release artifacts, verify SHA-256 digests or signatures, and then execute.",
+  },
+
+  // Runtime & IPC Hygiene (RT)
+  {
+    id: "RT-001",
+    title: "Local backend bound to all network interfaces (0.0.0.0)",
+    category: "runtime",
+    severity: "medium",
+    cwe: "CWE-668",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".go", ".rs"],
+    mode: "line",
+    regex: /(?:host\s*[:=]\s*["']0\.0\.0\.0["']|listen\([^)]*["']0\.0\.0\.0["']|uvicorn\.run\([^)]*["']0\.0\.0\.0["'])/,
+    detail: "Binding a local tool or desktop companion API to 0.0.0.0 exposes it to the LAN instead of loopback only.",
+    remediation: "Bind local desktop/CLI services strictly to 127.0.0.1 with an ephemeral port and per-session authentication header.",
+  },
+  {
+    id: "RT-002",
+    title: "Remote debugging or DevTools flag enabled in application code",
+    category: "runtime",
+    severity: "high",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".cs", ".rs"],
+    mode: "line",
+    regex: /(?:openDevTools\s*\(|--remote-debugging-port\s*=?\s*\d+|webContents\.openDevTools|devTools\s*:\s*true)/,
+    detail: "Exposed DevTools/CDP endpoints allow local processes to attach, inspect runtime state, and capture session credentials.",
+    remediation: "Disable DevTools and strip inherited Chromium/WebView2 remote-debugging environment arguments in packaged production builds.",
+  },
+  {
+    id: "RT-003",
+    title: "Archive extraction without explicit path-traversal validation",
+    category: "runtime",
+    severity: "high",
+    cwe: "CWE-22",
+    owasp: "A01:2021",
+    extensions: [".py"],
+    mode: "line",
+    regex: /\b(?:tarfile|zipfile)\b[^\n]*\.extractall\(/,
+    detail: "Calling extractall() without validating resolved destination paths can allow Zip Slip directory traversal.",
+    remediation: "Validate every archive member path resolves inside the target root (or pass filter='data' on Python 3.12+ tarfile) before extracting.",
+  },
+  {
+    id: "SEC-004",
+    title: "Machine-specific user profile path hardcoded in repository",
+    category: "secrets",
+    severity: "low",
+    cwe: "CWE-538",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".json", ".yml", ".yaml", ".toml", ".ps1", ".sh", ".cmd", ".bat", ".spec"],
+    mode: "line",
+    regex: new RegExp(P("(?:[A-Za-z]:(?:\\\\\\\\|\\\\|/)User", "s(?:\\\\\\\\|\\\\|/)|/User", "s/|/home/)[A-Za-z0-9._-]{2,}"), "g"),
+    detail: "Personal user paths leak operator usernames and break reproducible builds across machines.",
+    remediation: "Resolve paths dynamically from environment variables, OS user directories, or project-relative roots.",
+  },
+];
+
+function findFirstLine(content, rx) {
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (rx.test(lines[i])) {
+      return i + 1;
+    }
+  }
+  return 1;
+}
