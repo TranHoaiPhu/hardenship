@@ -206,3 +206,90 @@ export function formatPlanMarkdown(plan) {
 
   return `${lines.join("\n")}\n`;
 }
+
+export function formatSurfaceMapTerminal(surface) {
+  const lines = [];
+  lines.push(`HardenShip Security Surface Map v${surface.version}`);
+  lines.push(`Target: ${surface.target}`);
+  lines.push(`Detected stacks: ${surface.stacks.length > 0 ? surface.stacks.join(", ") : "generic"}`);
+  lines.push(
+    `Posture: CI=${surface.posture.hasCiWorkflow ? "yes" : "no"} | SecurityGate=${surface.posture.hasSecurityGateInCi ? "yes" : "no"} | CodeSigning=${surface.posture.hasCodeSigning ? "yes" : "no"} | ManifestSigning=${surface.posture.hasManifestSigning ? "yes" : "no"} | Lockfiles=${surface.posture.lockfiles.length}`
+  );
+  lines.push(`Discovered API/IPC entry points: ${surface.entryPoints.total} (${surface.stats.durationMs}ms)`);
+  lines.push("");
+  lines.push("Trust-Boundary Zones:");
+  for (const [key, zone] of Object.entries(surface.zones)) {
+    lines.push(`  - ${key} (${zone.count} file(s)): ${zone.label}`);
+    for (const file of zone.files.slice(0, 6)) {
+      lines.push(`      ${file}`);
+    }
+    if (zone.count > 6) {
+      lines.push(`      ... +${zone.count - 6} more`);
+    }
+  }
+  if (surface.architecturalQuestions.length > 0) {
+    lines.push("");
+    lines.push("Architectural Verification Prompts:");
+    for (const q of surface.architecturalQuestions) {
+      lines.push(`  - ${q}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatThreatModelMarkdown(model) {
+  const lines = [];
+  lines.push("# HardenShip STRIDE & Trust-Boundary Threat Model");
+  lines.push("");
+  lines.push(`- **Target**: \`${model.target}\``);
+  lines.push(`- **Detected Stacks**: ${model.stacks.length > 0 ? model.stacks.map((s) => `\`${s}\``).join(", ") : "generic"}`);
+  lines.push(`- **Source Score**: **${model.sourceScore}/100**`);
+  if (model.distScore !== null) {
+    lines.push(`- **Release Artifact Score**: **${model.distScore}/100**`);
+  }
+  lines.push(`- **Mapped Entry Points**: ${model.entryPointsCount}`);
+  lines.push(
+    `- **Security Posture**: CI=${model.posture.hasCiWorkflow ? "present" : "missing"}, CI Security Gate=${model.posture.hasSecurityGateInCi ? "present" : "missing"}, Code Signing=${model.posture.hasCodeSigning ? "present" : "missing"}, Manifest Signing=${model.posture.hasManifestSigning ? "present" : "missing"}`
+  );
+  lines.push("");
+
+  if (model.architecturalQuestions.length > 0) {
+    lines.push("## Priority Architectural Questions");
+    lines.push("");
+    for (const q of model.architecturalQuestions) {
+      lines.push(`- ${q}`);
+    }
+    lines.push("");
+  }
+
+  lines.push("## STRIDE Matrix");
+  lines.push("");
+  for (const row of model.stride) {
+    lines.push(`### ${row.category}`);
+    lines.push("");
+    lines.push(`**Key Question:** ${row.question}`);
+    lines.push("");
+    if (row.evidenceFiles.length > 0) {
+      lines.push(`**Mapped Files:** ${row.evidenceFiles.map((f) => `\`${f}\``).join(", ")}`);
+      lines.push("");
+    }
+    if (row.findings.length > 0) {
+      lines.push(`**Active Findings (${row.findings.length}):**`);
+      for (const f of row.findings.slice(0, 12)) {
+        const loc = f.line > 1 ? `${f.file}:${f.line}` : f.file;
+        lines.push(`- \`${f.ruleId}\` [${f.severity.toUpperCase()}] \`${loc}\`: ${f.title}`);
+      }
+      lines.push("");
+    } else {
+      lines.push("**Active Findings:** None flagged by static rules; verify architectural invariants manually.");
+      lines.push("");
+    }
+    lines.push("**Recommended Mitigations:**");
+    for (const m of row.mitigations) {
+      lines.push(`- ${m}`);
+    }
+    lines.push("");
+  }
+
+  return `${lines.join("\n")}\n`;
+}

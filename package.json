@@ -7,8 +7,10 @@
   "exports": {
     ".": "./src/index.js",
     "./scanner": "./src/scanner/source-scan.js",
+    "./surface-map": "./src/scanner/surface-map.js",
     "./dist-audit": "./src/scanner/dist-audit.js",
-    "./planner": "./src/planner/hardening-plan.js"
+    "./planner": "./src/planner/hardening-plan.js",
+    "./threat-model": "./src/planner/threat-model.js"
   },
   "bin": {
     "hardenship": "./bin/hardenship.js"

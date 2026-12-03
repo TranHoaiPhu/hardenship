@@ -201,6 +201,32 @@ export const SOURCE_RULES = [
     },
     remediation: "Restrict CORS origins to an explicit allowlist of trusted origins and disable credentials for public endpoints.",
   },
+  {
+    id: "TB-009",
+    title: "Dynamic SQL query constructed via string interpolation or formatting",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-89",
+    owasp: "A03:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".cs", ".java"],
+    mode: "line",
+    regex: /\.(?:execute|executemany|query|raw)\(\s*(?:f["'](?:SELECT|INSERT|UPDATE|DELETE)\b|`(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{|["'](?:SELECT|INSERT|UPDATE|DELETE)\b[^"']*["']\s*(?:\+|%\s*\(?|\.format\())/i,
+    detail: "Interpolating variables directly into SQL statements risks SQL injection.",
+    remediation: "Use parameterized queries/prepared statements (`?`, `%s`, `$1`) and never concatenate untrusted values into SQL text.",
+  },
+  {
+    id: "TB-010",
+    title: "Weak cryptographic primitive (MD5/SHA-1 password hash or AES-ECB mode)",
+    category: "trust-boundary",
+    severity: "medium",
+    cwe: "CWE-327",
+    owasp: "A02:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".rs", ".cs", ".java"],
+    mode: "line",
+    regex: new RegExp(P("(?:MODE_", "ECB|modes\\.", "ECB|aes-\\d+-", "ecb|CipherMode\\.", "ECB|(?:md5|sha1)\\([^)]*(?:password|passwd|secret|token))"), "i"),
+    detail: "AES-ECB leaks plaintext block patterns and unsalted MD5/SHA-1 is broken for password or secret hashing.",
+    remediation: "Use authenticated encryption (AES-GCM or ChaCha20-Poly1305) and memory-hard KDFs (Argon2id or scrypt/PBKDF2-HMAC-SHA256) for credentials.",
+  },
 
   // Packaging & Build Hardening (PKG)
   {
@@ -295,6 +321,20 @@ export const SOURCE_RULES = [
     detail: "Piping remote network scripts straight into a shell skips checksum and signature verification.",
     remediation: "Download version-pinned release artifacts, verify SHA-256 digests or signatures, and then execute.",
   },
+  {
+    id: "PKG-007",
+    title: "Floating container base image tag (:latest) in Dockerfile",
+    category: "packaging",
+    severity: "low",
+    cwe: "CWE-1104",
+    owasp: "A08:2021",
+    extensions: [".dockerfile"],
+    filenameRegex: /^dockerfile(?:\..+)?$/i,
+    mode: "line",
+    regex: /^\s*FROM\s+[^\s]+:latest(?:\s|$)/i,
+    detail: "Using `:latest` breaks build reproducibility and can pull unreviewed upstream changes into release images.",
+    remediation: "Pin container base images to an explicit version tag and immutable SHA-256 digest (`image:tag@sha256:...`).",
+  },
 
   // Runtime & IPC Hygiene (RT)
   {
@@ -335,6 +375,19 @@ export const SOURCE_RULES = [
     regex: /\b(?:tarfile|zipfile)\b[^\n]*\.extractall\(/,
     detail: "Calling extractall() without validating resolved destination paths can allow Zip Slip directory traversal.",
     remediation: "Validate every archive member path resolves inside the target root (or pass filter='data' on Python 3.12+ tarfile) before extracting.",
+  },
+  {
+    id: "RT-005",
+    title: "Raw exception stack trace returned in HTTP response body",
+    category: "runtime",
+    severity: "medium",
+    cwe: "CWE-209",
+    owasp: "A05:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
+    mode: "line",
+    regex: /(?:JSONResponse\([^)]*traceback\.format_exc|res\.(?:send|json)\([^)]*(?:err|error)\.stack\b)/,
+    detail: "Returning raw stack traces to API callers leaks internal file paths, framework versions, and code structure.",
+    remediation: "Write full stack traces only to local server logs and return a generic error identifier or concise user-safe message.",
   },
   {
     id: "SEC-004",

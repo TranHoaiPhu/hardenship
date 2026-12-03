@@ -6,15 +6,19 @@ export {
   summarizeBySeverity,
   exceedsThreshold,
 } from "./scanner/source-scan.js";
+export { mapSecuritySurface } from "./scanner/surface-map.js";
 export { auditDist } from "./scanner/dist-audit.js";
 export { SECRET_PATTERNS, SOURCE_RULES } from "./scanner/rules.js";
 export { buildHardeningPlan } from "./planner/hardening-plan.js";
+export { buildThreatModel } from "./planner/threat-model.js";
 export {
   formatJson,
   formatPlanMarkdown,
   formatReportMarkdown,
   formatReportTerminal,
   formatSarif,
+  formatSurfaceMapTerminal,
+  formatThreatModelMarkdown,
 } from "./reporters/formatters.js";
 export {
   HARNESS_TARGETS,

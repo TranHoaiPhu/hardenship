@@ -4,15 +4,19 @@ import path from "node:path";
 import process from "node:process";
 import { TOOL_VERSION } from "../src/constants.js";
 import { scanSource, exceedsThreshold } from "../src/scanner/source-scan.js";
+import { mapSecuritySurface } from "../src/scanner/surface-map.js";
 import { auditDist } from "../src/scanner/dist-audit.js";
 import { SECRET_PATTERNS, SOURCE_RULES } from "../src/scanner/rules.js";
 import { buildHardeningPlan } from "../src/planner/hardening-plan.js";
+import { buildThreatModel } from "../src/planner/threat-model.js";
 import {
   formatJson,
   formatPlanMarkdown,
   formatReportMarkdown,
   formatReportTerminal,
   formatSarif,
+  formatSurfaceMapTerminal,
+  formatThreatModelMarkdown,
 } from "../src/reporters/formatters.js";
 import {
   HARNESS_TARGETS,
@@ -25,8 +29,10 @@ const HELP_TEXT = `hardenship v${TOOL_VERSION}
 Defensive source-code security scanner, release-artifact gate, and layered hardening planner.
 
 Usage:
+  hardenship map [dir] [options]         Map trust-boundary zones, API/IPC routes, and posture
   hardenship scan [dir] [options]        Scan source code for trust-boundary, secret, and build gaps
   hardenship dist <dir> [options]        Audit a release/dist folder for leaked artifacts and secrets
+  hardenship threat-model [dir] [opts]   Generate a repository-grounded STRIDE threat model
   hardenship plan [dir] [options]        Generate a stack-aware 5-layer defense-in-depth hardening plan
   hardenship install [options]           Install agent skills into supported coding-agent harnesses
   hardenship rules [--format json]       List all built-in static rules and CWE mappings
@@ -208,11 +214,31 @@ export function main(argv = process.argv.slice(2)) {
       return 0;
     }
 
+    if (command === "map") {
+      const target = args[0] || ".";
+      const surface = mapSecuritySurface(target, { ignore: flags.ignore });
+      const rendered = flags.format === "json" ? formatJson(surface) : formatSurfaceMapTerminal(surface);
+      writeOutput(rendered, flags.out);
+      return 0;
+    }
+
     if (command === "scan") {
       const target = args[0] || ".";
       const report = scanSource(target, { ignore: flags.ignore });
       writeOutput(renderReport(report, flags.format), flags.out);
       return exceedsThreshold(report.findings, flags.failOn) ? 1 : 0;
+    }
+
+    if (command === "threat-model") {
+      const target = args[0] || ".";
+      const model = buildThreatModel(target, {
+        ignore: flags.ignore,
+        distDir: flags.dist || undefined,
+        productPackages: flags.productPackages,
+      });
+      const rendered = flags.format === "json" ? formatJson(model) : formatThreatModelMarkdown(model);
+      writeOutput(rendered, flags.out);
+      return 0;
     }
 
     if (command === "dist") {
