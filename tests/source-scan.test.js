@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { scanSource, exceedsThreshold } from "../src/scanner/source-scan.js";
+
+function withTempDir(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hardenship-src-"));
+  try {
+    return fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("detects client-side embedded key derivation, query tokens, OpenAPI, and TLS bypass", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(
+      path.join(dir, "sealed.py"),
+      [
+        "from cryptography.fernet import Fernet",
+        "from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC",
+        "_P = (10, 20, 30, 40, 50, 60, 70, 80, 90)",
+        "_S = (1, 2, 3, 4, 5, 6, 7, 8)",
+        "def _unmask(v): return bytes(x ^ 42 for x in v)",
+      ].join("\n")
+    );
+
+    fs.writeFileSync(
+      path.join(dir, "app.py"),
+      [
+        "from fastapi import FastAPI",
+        "import requests",
+        'app = FastAPI(docs_url="/api/docs", openapi_url="/api/openapi.json")',
+        'def auth(request): return request.query_params.get("k")',
+        'requests.get("https://internal.example/api", verify=False)',
+      ].join("\n")
+    );
+
+    const report = scanSource(dir);
+    const ids = new Set(report.findings.map((f) => f.ruleId));
+
+    assert.ok(ids.has("TB-001"), "expected TB-001 for embedded PBKDF2/XOR material");
+    assert.ok(ids.has("TB-003"), "expected TB-003 for verify=False");
+    assert.ok(ids.has("TB-005"), "expected TB-005 for query_params.get('k')");
+    assert.ok(ids.has("TB-006"), "expected TB-006 for unconditional docs_url/openapi_url");
+    assert.ok(report.stacks.includes("python"));
+    assert.ok(report.stacks.includes("fastapi"));
+    assert.equal(exceedsThreshold(report.findings, "high"), true);
+    assert.equal(exceedsThreshold(report.findings, "critical"), false);
+  });
+});
+
+test("detects secrets in UTF-8 and UTF-16-LE without printing raw secret values", () => {
+  withTempDir((dir) => {
+    // Construct synthetic high-entropy test token dynamically so test source has no literal token.
+    const syntheticGh = ["gh", "p_", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6"].join("");
+    const syntheticUtf16 = ["sk", "-", "9876543210abcdefghijKLMNOPQRST"].join("");
+
+    fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify({ token: syntheticGh }));
+    fs.writeFileSync(
+      path.join(dir, "settings.utf16.json"),
+      Buffer.from(`{"api_key": "${syntheticUtf16}"}`, "utf16le")
+    );
+    fs.writeFileSync(
+      path.join(dir, "example.json"),
+      JSON.stringify({ api_key: "your_example_placeholder_key_here_1234" })
+    );
+
+    const report = scanSource(dir);
+    const secHits = report.findings.filter((f) => f.ruleId === "SEC-001");
+    assert.equal(secHits.length, 2, "expected both UTF-8 and UTF-16-LE synthetic tokens to match");
+    assert.ok(secHits.some((h) => h.detail.includes("utf-8")));
+    assert.ok(secHits.some((h) => h.detail.includes("utf-16-le")));
+
+    const serialized = JSON.stringify(report);
+    assert.equal(serialized.includes(syntheticGh), false, "must never leak UTF-8 secret value");
+    assert.equal(serialized.includes(syntheticUtf16), false, "must never leak UTF-16 secret value");
+    assert.equal(
+      report.findings.some((f) => f.file === "example.json"),
+      false,
+      "placeholder example should not trigger false positive"
+    );
+  });
+});
+
+test("detects Electron, Vite, Cargo, and PyInstaller packaging gaps", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(
+      path.join(dir, "main.js"),
+      "new BrowserWindow({ webPreferences: { nodeIntegration: true, contextIsolation: false } });"
+    );
+    fs.writeFileSync(
+      path.join(dir, "vite.config.ts"),
+      "export default { build: { sourcemap: true } };"
+    );
+    fs.writeFileSync(
+      path.join(dir, "Cargo.toml"),
+      '[package]\nname = "demo"\nversion = "0.1.0"\n'
+    );
+    fs.writeFileSync(
+      path.join(dir, "app.spec"),
+      "a = Analysis(['main.py'])\n"
+    );
+
+    const report = scanSource(dir);
+    const ids = new Set(report.findings.map((f) => f.ruleId));
+
+    assert.ok(ids.has("PKG-001"));
+    assert.ok(ids.has("PKG-002"));
+    assert.ok(ids.has("PKG-003"));
+    assert.ok(ids.has("PKG-004"));
+    assert.ok(ids.has("PKG-005"));
+  });
+});
+
+test("respects inline hardenship-ignore, .hardenshipignore, and method .eval() non-matches", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(path.join(dir, ".hardenshipignore"), "ignored/**\n");
+    fs.mkdirSync(path.join(dir, "ignored"));
+    fs.writeFileSync(path.join(dir, "ignored", "dev.py"), 'requests.get("https://x", verify=False)\n');
+    fs.writeFileSync(
+      path.join(dir, "clean.py"),
+      [
+        'requests.get("https://x", verify=False)  # hardenship-ignore: TB-003',
+        "model.eval()",
+        "z3_model.eval(expr, model_completion=True)",
+      ].join("\n")
+    );
+
+    const report = scanSource(dir);
+    assert.equal(report.findings.length, 0);
+    assert.equal(report.score, 100);
+  });
+});

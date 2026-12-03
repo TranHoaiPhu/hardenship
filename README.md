@@ -1,0 +1,216 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="HardenShip" width="96" height="96" />
+</p>
+
+<h1 align="center">HardenShip</h1>
+
+<p align="center">
+  <strong>Defensive source-code security scanner, release-artifact gate, and 5-layer hardening plugin for coding agents.</strong>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> &ensp;&middot;&ensp;
+  <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
+  <a href="#5-layer-hardening-model">5-Layer Model</a> &ensp;&middot;&ensp;
+  <a href="docs/harnesses.md">Supported Harnesses</a> &ensp;&middot;&ensp;
+  <a href="docs/rules-catalog.md">Rules Catalog</a>
+</p>
+
+---
+
+## Why HardenShip?
+
+Shipping desktop tools, CLIs, SDKs, or local-companion web apps fails in the same quiet ways:
+
+- A bundler leaves `.js.map` sourcemaps or `console` logs inside `dist/`.
+- A PyInstaller build ships `.pyc` product modules when an AOT Nuitka/Cython step was skipped.
+- A "sealed" client config embeds XOR/PBKDF2 key material right beside the ciphertext it decrypts.
+- A local FastAPI/Express server leaves `/docs` and `/openapi.json` enabled in production or passes session tokens in `?k=` query strings.
+- A secret hides in UTF-16-LE config data or inside a file larger than a naive scanner's size cutoff.
+
+**HardenShip** combines a **zero-dependency Node.js CLI** (source scanner, release-folder gate, stack-aware 5-layer planner, SARIF 2.1.0 exporter) with **cross-harness agent skills** so both your CI pipeline and your coding agent enforce the same defensive engineering bar before anything ships.
+
+> **Core rule:** Obfuscation raises reverse-engineering cost. Only an authoritative trust boundary keeps a secret.
+
+---
+
+## Install
+
+Use HardenShip natively in your coding agent, through `skills.sh`, or directly via `npx`.
+
+### Claude Code
+
+```bash
+claude plugin marketplace add TranHoaiPhu/hardenship
+claude plugin install hardenship@hardenship
+```
+
+### Antigravity
+
+```bash
+agy plugin install https://github.com/TranHoaiPhu/hardenship
+```
+
+### OpenAI Codex CLI
+
+```bash
+codex plugin marketplace add TranHoaiPhu/hardenship
+codex plugin add hardenship@hardenship
+```
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/TranHoaiPhu/hardenship
+```
+
+### Vercel Agent Skills (`skills.sh`)
+
+```bash
+npx skills add TranHoaiPhu/hardenship
+```
+
+### npm / Multi-Harness CLI Installer (Cursor, OpenCode, Copilot, Project-Scoped `.agents/skills`)
+
+```bash
+# Install skills into the current project (.agents/skills by default)
+npx hardenship install
+
+# Target specific harnesses (claude, antigravity, cursor, codex, gemini, opencode, copilot, agents, all)
+npx hardenship install --agent claude --agent cursor --scope project
+
+# List every supported harness and native command
+npx hardenship install --list
+```
+
+See [docs/harnesses.md](docs/harnesses.md) for the complete support matrix and verification details.
+
+---
+
+## CLI Quickstart
+
+Zero runtime dependencies. Requires Node.js 20+.
+
+```bash
+# 1. Scan source code for trust-boundary flaws, secret leaks (UTF-8 + UTF-16-LE), and build gaps
+npx hardenship scan .
+
+# 2. Gate a built release directory against sourcemaps, debug symbols, raw source, bytecode, and secrets
+npx hardenship dist ./dist --fail-on high
+
+# 3. Check Python AOT builds to assert zero uncompiled product .py/.pyc files remain
+npx hardenship dist ./dist/MyApp --product-package myapp --fail-on high
+
+# 4. Generate a stack-aware 5-layer defense-in-depth hardening plan
+npx hardenship plan . --dist ./dist -o HARDENING-PLAN.md
+
+# 5. Export SARIF 2.1.0 for GitHub Code Scanning
+npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
+```
+
+### Example Output
+
+```text
+HardenShip Source Security Scan v1.0.0
+Target: /workspace/my-desktop-app
+Detected stacks: fastapi, python, pyinstaller, vite
+Scanned 84 file(s) in 38ms
+Score: 54/100 | Critical: 0 | High: 2 | Medium: 2 | Low: 1
+
+Findings:
+  [HIGH] TB-001 src/app/sealed.py:29 - Client-side embedded key derivation or obfuscated secret unpacking
+    Detail: Key derivation/decryption routine paired with embedded static key/salt material in client code.
+    Fix:    Obfuscating key material in client code does not create a secret boundary. Move credentials to an authenticated server API or use user-supplied short-lived tokens.
+  [HIGH] PKG-001 web/vite.config.ts:14 - Frontend sourcemaps enabled in production bundler config
+    Detail: Shipping JavaScript/TypeScript sourcemaps reconstructs full original frontend source code directly from production assets.
+    Fix:    Set sourcemap: false (or devtool: false) for shipped builds; if crash symbolication is needed, upload private sourcemaps to an internal collector and strip them from dist/.
+```
+
+---
+
+## Agent Skills & Commands
+
+When installed as a plugin, coding agents load skills progressively based on context, or on demand via slash commands:
+
+| Skill | Command | Purpose |
+| --- | --- | --- |
+| [`hardenship-audit`](skills/hardenship-audit/SKILL.md) | `/hardenship:audit` | Evidence-first source security & trust-boundary exposure audit with `file:line` citations. |
+| [`hardenship-dist-gate`](skills/hardenship-dist-gate/SKILL.md) | `/hardenship:dist-gate` | Release-folder inspection for leaked sourcemaps, bytecode, `.pdb`, `.env`, backups, secrets, and signatures. |
+| [`hardenship-plan`](skills/hardenship-plan/SKILL.md) | `/hardenship:harden-plan` | Stack-specific 5-layer defense-in-depth hardening roadmap with runnable acceptance checks. |
+| [`hardenship-trust-boundary`](skills/hardenship-trust-boundary/SKILL.md) | — | Step-by-step migration of embedded client secrets and local privilege checks behind server authority. |
+
+Bundled read-only subagent personas live in [`agents/security-auditor.md`](agents/security-auditor.md) and [`agents/hardening-architect.md`](agents/hardening-architect.md).
+
+---
+
+## 5-Layer Hardening Model
+
+HardenShip organizes recommendations from strongest security boundary to automated verification:
+
+| Layer | Focus | Concrete Controls |
+| --- | --- | --- |
+| **Layer 0: Trust Boundaries** | True secrecy & authorization | Move static API keys, tokens, and admin/entitlement checks to an authenticated server; issue short-lived signed grants. |
+| **Layer 1: Compilation & Bundle Hygiene** | Raise offline inspection cost | Native AOT compilation (Nuitka, Cython, NativeAOT, stripped Rust/Go LTO), `sourcemap: false`, `esbuild.drop`, Electron Fuses, zero raw helper source or `.pdb` in `dist/`. |
+| **Layer 2: Signing & Integrity** | Tamper resistance | OS code signing (Authenticode / Apple notarization / Sigstore), Ed25519-signed `files.sha256` and update/policy manifests verified fail-closed. |
+| **Layer 3: Runtime & Local IPC** | Shrink local attack surface | Bind loopback APIs to `127.0.0.1`, disable production OpenAPI/Swagger and DevTools, eliminate URL query tokens (`?k=`), validate archive extraction paths. |
+| **Layer 4: CI/CD Release Gates** | Stop regressions automatically | Block PRs and releases on `hardenship scan --format sarif` and `hardenship dist --fail-on high`. |
+
+---
+
+## GitHub Actions CI Integration
+
+```yaml
+name: HardenShip Security Gate
+on: [push, pull_request]
+
+jobs:
+  hardenship:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run HardenShip source audit (SARIF)
+        run: npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: hardenship.sarif
+```
+
+---
+
+## Suppressing Known Exceptions
+
+- **File/directory exclusions**: create `.hardenshipignore` at the repository root using glob patterns (one per line, `#` for comments).
+- **Single-line suppression**: append `hardenship-ignore: RULE-ID` in a comment on the specific line (for example, `# hardenship-ignore: TB-003`).
+
+---
+
+## Scope & Honest Limits
+
+- HardenShip is strictly a **defensive** static analyzer, release-surface auditor, and architecture guide. It does not disassemble binaries, run exploit payloads, or attempt to bypass software protections.
+- Zero findings from a static scan is not a formal proof of security; use `hardenship scan` and `hardenship dist` alongside code review, dependency auditing, and signed release pipelines.
+- Secret scanning never prints matched credential values to stdout, stderr, JSON, Markdown, or SARIF output.
+
+---
+
+## Development
+
+```bash
+npm run validate   # Verify all 8 multi-harness manifests, skills, and relative links
+npm test           # Run Node.js unit and CLI integration test suite
+npm run self-scan  # Dogfood HardenShip against itself
+npm run check      # Run all checks in sequence
+```
+
+## License
+
+[MIT](LICENSE) &copy; Tran Hoai Phu

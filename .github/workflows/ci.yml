@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Validate plugin manifests and skills
+        run: npm run validate
+
+      - name: Run unit and CLI tests
+        run: npm test
+
+      - name: Self-scan with HardenShip
+        run: npm run self-scan
+
+      - name: Verify npm package tarball contents
+        run: npm pack --dry-run
