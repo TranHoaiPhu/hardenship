@@ -25,6 +25,8 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `TB-006` | Medium | CWE-215 | Unconditional API docs / OpenAPI schema (`docs_url`, `openapi_url`) or `DEBUG = True` in production code. |
 | `TB-007` | High | CWE-502 | Unsafe deserialization or dynamic execution (`pickle.loads`, unsafe `yaml.load`, `marshal.loads`, `eval`, `new Function`, `subprocess(..., shell=True)`). |
 | `TB-008` | High | CWE-942 | Wildcard CORS origin (`*`) combined with credentials enabled. |
+| `TB-009` | High | CWE-89 | Dynamic SQL query constructed via string interpolation or formatting. |
+| `TB-010` | Medium | CWE-327 | Weak cryptographic primitive (`AES-ECB` mode or `MD5`/`SHA-1` on passwords/secrets). |
 
 ## Build & Packaging Hardening (`PKG-*`)
 
@@ -36,6 +38,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `PKG-004` | Critical | CWE-749 | Insecure Electron `webPreferences` (`nodeIntegration: true`, `contextIsolation: false`, `webSecurity: false`) or `asar: false`. |
 | `PKG-005` | Low | CWE-489 | Rust `Cargo.toml` missing `[profile.release]` `strip` / `lto` hardening. |
 | `PKG-006` | High | CWE-494 | Unverified `curl | sh`, `wget | bash`, or `iwr | iex` command in scripts/CI. |
+| `PKG-007` | Low | CWE-1104 | Floating container base image tag (`:latest`) in a Dockerfile. |
 
 ## Runtime & Local IPC (`RT-*`)
 
@@ -44,6 +47,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `RT-001` | Medium | CWE-668 | Local backend bound to `0.0.0.0` instead of loopback `127.0.0.1`. |
 | `RT-002` | High | CWE-489 | Remote debugging (`--remote-debugging-port`) or DevTools opened in application code. |
 | `RT-003` | High | CWE-22 | Python `tarfile`/`zipfile` `.extractall()` without path-traversal validation. |
+| `RT-005` | Medium | CWE-209 | Raw exception traceback/stack trace returned directly in an HTTP response body. |
 
 ## Release Artifact Hygiene Gate (`DIST-*`)
 

@@ -92,19 +92,25 @@ See [docs/harnesses.md](docs/harnesses.md) for the complete support matrix and v
 Zero runtime dependencies. Requires Node.js 20+.
 
 ```bash
-# 1. Scan source code for trust-boundary flaws, secret leaks (UTF-8 + UTF-16-LE), and build gaps
+# 1. Map trust-boundary zones, API/IPC routes, and signing/CI posture
+npx hardenship map .
+
+# 2. Scan source code for trust-boundary flaws, secret leaks (UTF-8 + UTF-16-LE), and build gaps
 npx hardenship scan .
 
-# 2. Gate a built release directory against sourcemaps, debug symbols, raw source, bytecode, and secrets
+# 3. Generate a repository-grounded STRIDE threat model
+npx hardenship threat-model . --dist ./dist -o THREAT-MODEL.md
+
+# 4. Gate a built release directory against sourcemaps, debug symbols, raw source, bytecode, and secrets
 npx hardenship dist ./dist --fail-on high
 
-# 3. Check Python AOT builds to assert zero uncompiled product .py/.pyc files remain
+# 5. Check Python AOT builds to assert zero uncompiled product .py/.pyc files remain
 npx hardenship dist ./dist/MyApp --product-package myapp --fail-on high
 
-# 4. Generate a stack-aware 5-layer defense-in-depth hardening plan
+# 6. Generate a stack-aware 5-layer defense-in-depth hardening plan
 npx hardenship plan . --dist ./dist -o HARDENING-PLAN.md
 
-# 5. Export SARIF 2.1.0 for GitHub Code Scanning
+# 7. Export SARIF 2.1.0 for GitHub Code Scanning
 npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
 ```
 
@@ -128,18 +134,20 @@ Findings:
 
 ---
 
-## Agent Skills & Commands
+## Agent Skills, Commands & Fresh-Eyes Reviewers
 
-When installed as a plugin, coding agents load skills progressively based on context, or on demand via slash commands:
+When installed as a plugin, coding agents load skills progressively and reason from verified repository maps, six architectural invariants, and isolated fresh-eyes review passes:
 
 | Skill | Command | Purpose |
 | --- | --- | --- |
-| [`hardenship-audit`](skills/hardenship-audit/SKILL.md) | `/hardenship:audit` | Evidence-first source security & trust-boundary exposure audit with `file:line` citations. |
-| [`hardenship-dist-gate`](skills/hardenship-dist-gate/SKILL.md) | `/hardenship:dist-gate` | Release-folder inspection for leaked sourcemaps, bytecode, `.pdb`, `.env`, backups, secrets, and signatures. |
+| [`hardenship-audit`](skills/hardenship-audit/SKILL.md) | `/hardenship:audit` | 3-pass source audit: surface cartography, first-principles invariant tracing, and multi-perspective cross-check. |
+| [`hardenship-threat-model`](skills/hardenship-threat-model/SKILL.md) | `/hardenship:threat-model` | Codebase-grounded STRIDE matrix, asset custody table, Mermaid trust-boundary map, and falsifiable CI requirements. |
 | [`hardenship-plan`](skills/hardenship-plan/SKILL.md) | `/hardenship:harden-plan` | Stack-specific 5-layer defense-in-depth hardening roadmap with runnable acceptance checks. |
+| [`hardenship-dist-gate`](skills/hardenship-dist-gate/SKILL.md) | `/hardenship:dist-gate` | Release-folder inspection for leaked sourcemaps, bytecode, `.pdb`, `.env`, backups, secrets, and signatures. |
 | [`hardenship-trust-boundary`](skills/hardenship-trust-boundary/SKILL.md) | — | Step-by-step migration of embedded client secrets and local privilege checks behind server authority. |
+| [`hardenship-verify`](skills/hardenship-verify/SKILL.md) | `/hardenship:verify` | Evidence-before-completion gate proving every implemented fix with fresh scans, negative tests, and score deltas. |
 
-Bundled read-only subagent personas live in [`agents/security-auditor.md`](agents/security-auditor.md) and [`agents/hardening-architect.md`](agents/hardening-architect.md).
+Read-only reviewer personas in `agents/`: [`security-auditor.md`](agents/security-auditor.md), [`trust-boundary-reviewer.md`](agents/trust-boundary-reviewer.md), [`packaging-supply-chain-reviewer.md`](agents/packaging-supply-chain-reviewer.md), [`runtime-ipc-reviewer.md`](agents/runtime-ipc-reviewer.md), and [`hardening-architect.md`](agents/hardening-architect.md).
 
 ---
 
