@@ -26,10 +26,6 @@
   <a href="docs/rules-catalog.md">Rules</a>
 </p>
 
-<p align="center">
-  <img src="assets/banner.svg" alt="HardenShip Overview Banner" width="820" />
-</p>
-
 ---
 
 ## Why HardenShip?

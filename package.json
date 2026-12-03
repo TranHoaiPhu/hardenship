@@ -106,6 +106,6 @@
       "./commands"
     ],
     "changelogPath": "./CHANGELOG.md",
-    "image": "https://raw.githubusercontent.com/TranHoaiPhu/hardenship/main/assets/banner.svg"
+    "image": "https://raw.githubusercontent.com/TranHoaiPhu/hardenship/main/assets/logo-512.png"
   }
 }
