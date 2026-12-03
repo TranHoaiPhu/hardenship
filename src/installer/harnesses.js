@@ -56,6 +56,12 @@ export const HARNESS_TARGETS = Object.freeze({
     userDir: () => path.join(os.homedir(), ".copilot", "skills"),
     nativeInstall: "npx hardenship install --agent copilot",
   },
+  pi: {
+    name: "Pi Coding Agent",
+    projectDir: ".pi/skills",
+    userDir: () => path.join(os.homedir(), ".pi", "agent", "skills"),
+    nativeInstall: "pi install npm:hardenship  # or: pi install git:github.com/TranHoaiPhu/hardenship",
+  },
 });
 
 export function listBundledSkills(packageRoot = PACKAGE_ROOT) {

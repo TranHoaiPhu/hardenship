@@ -14,7 +14,7 @@ HardenShip shares one canonical set of skills (`skills/`), agent definitions (`a
 | **Vercel `skills.sh`** | Agent Skills Open Standard (`skills/*/SKILL.md`) | `npx skills add TranHoaiPhu/hardenship` | Cross-agent standard installer targeting `.agents/skills/`. |
 | **OpenCode** | `skills/` + `.opencode/skills/` | `npx hardenship install --agent opencode` | Project or user skill directory install. |
 | **GitHub Copilot** | `.github/skills/` | `npx hardenship install --agent copilot` | Workspace skill discovery. |
-| **Pi** | `package.json` (`"pi": { "skills": ["./skills"] }`) | `npm install -D hardenship` | Direct npm skill loading. |
+| **Pi Coding Agent** | `package.json` (`pi-package`, `pi.extensions`, `pi.skills`, `pi.prompts`) + `extensions/pi-hardenship.js` | `pi install npm:hardenship` or `pi install git:github.com/TranHoaiPhu/hardenship` | Native tools (`hardenship_map`, `hardenship_scan`, `hardenship_dist`, `hardenship_plan`), TUI slash commands, skills, and prompt templates. Indexed on `pi.dev/packages` via `pi-package`. |
 | **Standalone CI / Shell** | npm binary (`bin/hardenship.js`) | `npx hardenship scan .` / `npx hardenship dist ./dist` | Works on Linux, macOS, and Windows with Node.js 20+. |
 
 ## Non-Invasive Installation Guarantee

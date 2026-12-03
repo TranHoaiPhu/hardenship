@@ -1,11 +1,19 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="HardenShip" width="96" height="96" />
+  <img src="assets/banner.svg" alt="HardenShip - Defensive Security Scanner, Release Gate & 5-Layer Hardening Plugin" width="840" />
 </p>
 
 <h1 align="center">HardenShip</h1>
 
 <p align="center">
-  <strong>Defensive source-code security scanner, release-artifact gate, and 5-layer hardening plugin for coding agents.</strong>
+  <strong>Zero-dependency SAST &amp; secret scanner, release-artifact gate, STRIDE threat modeler, and 5-layer code hardening plugin for Claude Code, Pi Agent, Antigravity, Codex, Cursor, Gemini CLI, and OpenCode.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=0f766e" alt="npm version" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f766e" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-0f766e" alt="Node.js >= 20" />
+  <img src="https://img.shields.io/badge/dependencies-0-0f766e" alt="Zero Dependencies" />
 </p>
 
 <p align="center">
@@ -43,6 +51,21 @@ Use HardenShip natively in your coding agent, through `skills.sh`, or directly v
 ```bash
 claude plugin marketplace add TranHoaiPhu/hardenship
 claude plugin install hardenship@hardenship
+```
+
+### Pi Coding Agent (`pi.dev/packages`)
+
+Includes native Pi extension tools (`hardenship_map`, `hardenship_scan`, `hardenship_dist`, `hardenship_plan`), TUI commands (`/hardenship-scan`, `/hardenship-map`, `/hardenship-dist`), prompt templates, and all six skills:
+
+```bash
+# Install from npm
+pi install npm:hardenship
+
+# Or install directly from GitHub
+pi install git:github.com/TranHoaiPhu/hardenship
+
+# Try once without adding to settings
+pi -e npm:hardenship
 ```
 
 ### Antigravity

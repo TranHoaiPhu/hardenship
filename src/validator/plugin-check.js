@@ -115,6 +115,29 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  // 1b. Validate Pi package resource paths in package.json if declared.
+  if (pkg.pi && typeof pkg.pi === "object") {
+    for (const field of ["extensions", "skills", "prompts", "themes"]) {
+      const entries = pkg.pi[field];
+      if (!Array.isArray(entries)) {
+        continue;
+      }
+      for (const rel of entries) {
+        if (typeof rel !== "string" || rel.startsWith("!") || rel.includes("*")) {
+          continue;
+        }
+        if (!fs.existsSync(path.join(root, rel))) {
+          errors.push(`package.json: pi.${field} path missing (${rel})`);
+        } else {
+          checks.push(`pi:${field}:${rel}`);
+        }
+      }
+    }
+    if (pkg.pi.changelogPath && !fs.existsSync(path.join(root, pkg.pi.changelogPath))) {
+      errors.push(`package.json: pi.changelogPath missing (${pkg.pi.changelogPath})`);
+    }
+  }
+
   // 2. Validate marketplace manifests.
   for (const rel of MARKETPLACE_MANIFESTS) {
     const full = path.join(root, rel);

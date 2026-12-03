@@ -10,7 +10,8 @@
     "./surface-map": "./src/scanner/surface-map.js",
     "./dist-audit": "./src/scanner/dist-audit.js",
     "./planner": "./src/planner/hardening-plan.js",
-    "./threat-model": "./src/planner/threat-model.js"
+    "./threat-model": "./src/planner/threat-model.js",
+    "./pi": "./extensions/pi-hardenship.js"
   },
   "bin": {
     "hardenship": "./bin/hardenship.js"
@@ -18,6 +19,7 @@
   "files": [
     "bin/",
     "src/",
+    "extensions/",
     "skills/",
     "agents/",
     "commands/",
@@ -48,24 +50,33 @@
     "node": ">=20.0.0"
   },
   "keywords": [
-    "security",
-    "hardening",
-    "static-analysis",
-    "sast",
-    "sarif",
-    "release-gate",
-    "secret-scanner",
-    "agent-skills",
+    "pi-package",
+    "pi-extension",
     "claude-code",
     "claude-code-plugin",
+    "claude-code-skills",
+    "agent-skills",
+    "coding-agent",
+    "ai-security",
+    "security-scanner",
+    "secret-scanner",
+    "sast",
+    "sarif",
+    "appsec",
+    "devsecops",
+    "code-hardening",
+    "hardening",
+    "release-gate",
+    "threat-modeling",
+    "stride",
+    "owasp",
+    "supply-chain-security",
     "cursor-plugin",
     "codex-plugin",
     "gemini-cli",
     "antigravity",
     "opencode",
-    "devsecops",
-    "appsec",
-    "packaging"
+    "github-copilot"
   ],
   "author": {
     "name": "Tran Hoai Phu",
@@ -81,8 +92,16 @@
     "url": "https://github.com/TranHoaiPhu/hardenship/issues"
   },
   "pi": {
+    "extensions": [
+      "./extensions/pi-hardenship.js"
+    ],
     "skills": [
       "./skills"
-    ]
+    ],
+    "prompts": [
+      "./commands"
+    ],
+    "changelogPath": "./CHANGELOG.md",
+    "image": "https://raw.githubusercontent.com/TranHoaiPhu/hardenship/main/assets/banner.svg"
   }
 }
