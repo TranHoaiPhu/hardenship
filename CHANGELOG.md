@@ -2,7 +2,7 @@
 
 All notable changes to HardenShip are documented in this file.
 
-## [Unreleased]
+## [1.0.1] - 2026-12-04
 
 ### Fixed
 - CLI entrypoint did nothing when launched through npm bin symlinks (`npx`, global installs on Linux/macOS) or from paths containing spaces or percent-encoded characters.

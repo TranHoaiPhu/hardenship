@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hardenship",
   "displayName": "HardenShip",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
   "logo": "assets/logo.svg",
   "category": "Developer Tools",

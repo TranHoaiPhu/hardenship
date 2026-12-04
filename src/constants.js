@@ -1,5 +1,5 @@
 export const TOOL_NAME = "hardenship";
-export const TOOL_VERSION = "1.0.0";
+export const TOOL_VERSION = "1.0.1";
 export const TOOL_URI = "https://github.com/TranHoaiPhu/hardenship";
 
 export const SEVERITY_ORDER = Object.freeze({

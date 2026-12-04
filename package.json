@@ -1,6 +1,6 @@
 {
   "name": "hardenship",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Defensive source-code security scanner, release-artifact hygiene gate, and layered software hardening plugin for coding agents.",
   "type": "module",
   "main": "./src/index.js",

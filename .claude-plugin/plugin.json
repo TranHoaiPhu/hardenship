@@ -1,7 +1,7 @@
 {
   "name": "hardenship",
   "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "Tran Hoai Phu",
     "url": "https://github.com/TranHoaiPhu"

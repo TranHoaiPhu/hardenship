@@ -54,7 +54,7 @@ test("CLI runs when its path contains spaces and percent-encoded characters", ()
     copyCliTree(root);
     const res = runCli(["--version"], path.join(root, "bin", "hardenship.js"));
     assert.equal(res.status, 0);
-    assert.equal(res.stdout.trim(), "1.0.0");
+    assert.equal(res.stdout.trim(), "1.0.1");
   });
 });
 
@@ -72,7 +72,7 @@ test("CLI runs when invoked through a symlink or junction (npm bin shims)", () =
     }
     const res = runCli(["--version"], linkedCli);
     assert.equal(res.status, 0, res.stderr);
-    assert.equal(res.stdout.trim(), "1.0.0");
+    assert.equal(res.stdout.trim(), "1.0.1");
   });
 });
 
