@@ -192,6 +192,32 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  const rootHooksPath = path.join(root, "hooks.json");
+  if (fs.existsSync(rootHooksPath)) {
+    try {
+      const rootHooks = JSON.parse(fs.readFileSync(rootHooksPath, "utf8"));
+      if (!rootHooks || typeof rootHooks !== "object" || Array.isArray(rootHooks)) {
+        errors.push("hooks.json: expected a top-level object mapping hook names to event configs");
+      } else {
+        for (const [hookName, cfg] of Object.entries(rootHooks)) {
+          const startHooks = Array.isArray(cfg?.SessionStart) ? cfg.SessionStart : [];
+          for (const entry of startHooks) {
+            if (typeof entry?.command === "string") {
+              for (const ref of entry.command.matchAll(/\.\/([^\s"']+)/g)) {
+                if (!fs.existsSync(path.join(root, ref[1]))) {
+                  errors.push(`hooks.json: ${hookName} command references missing file (${ref[1]})`);
+                }
+              }
+            }
+          }
+        }
+        checks.push("hooks:hooks.json");
+      }
+    } catch (err) {
+      errors.push(`hooks.json: invalid JSON (${err.message})`);
+    }
+  }
+
   const skillsDir = path.join(root, "skills");
   if (!fs.existsSync(skillsDir)) {
     errors.push("Missing skills/ directory");

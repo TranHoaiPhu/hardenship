@@ -20,8 +20,7 @@
   "suggestedPrompts": [
     "Audit this repository for security vulnerabilities, exposed secrets, and weak client-side trust boundaries.",
     "Check our dist/ build directory for leaked sourcemaps, bytecode, debug symbols, and packaging exposure.",
-    "Create a 5-layer defense-in-depth hardening plan tailored to this project's stack and release pipeline.",
-    "Refactor client-side embedded credentials and offline access checks behind a proper server trust boundary."
+    "Create a 5-layer defense-in-depth hardening plan tailored to this project's stack and release pipeline."
   ],
   "author": {
     "name": "Tran Hoai Phu",

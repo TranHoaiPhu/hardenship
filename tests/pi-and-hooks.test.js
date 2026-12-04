@@ -66,10 +66,42 @@ test("Pi extension registers 4 tools and 3 commands and executes cleanly", async
 
 test("Claude Code SessionStart hook prints hookSpecificOutput JSON context", () => {
   const hookPath = path.join(PACKAGE_ROOT, "hooks", "session-context.js");
-  const out = execFileSync(process.execPath, [hookPath], { encoding: "utf8" });
+  const env = { ...process.env };
+  delete env.PLUGIN_ROOT;
+  delete env.CURSOR_PLUGIN_ROOT;
+  const out = execFileSync(process.execPath, [hookPath], { encoding: "utf8", env });
   const parsed = JSON.parse(out);
   assert.deepEqual(Object.keys(parsed), ["hookSpecificOutput"]);
   assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
   assert.equal(typeof parsed.hookSpecificOutput.additionalContext, "string");
   assert.ok(parsed.hookSpecificOutput.additionalContext.includes("hardenship-audit"));
+});
+
+test("Antigravity SessionStart hook stays quiet on unrelated repos and injects steps when markers exist", () => {
+  const hookPath = path.join(PACKAGE_ROOT, "hooks", "session-context.js");
+  const env = { ...process.env, PLUGIN_ROOT: PACKAGE_ROOT };
+  delete env.CLAUDE_PLUGIN_ROOT;
+  delete env.CURSOR_PLUGIN_ROOT;
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hardenship-agy-hook-"));
+  try {
+    const cleanOut = execFileSync(process.execPath, [hookPath], {
+      encoding: "utf8",
+      env,
+      input: JSON.stringify({ cwd: tmp }),
+    });
+    assert.deepEqual(JSON.parse(cleanOut), {});
+
+    fs.writeFileSync(path.join(tmp, ".hardenshipignore"), "dist/\n");
+    const activeOut = execFileSync(process.execPath, [hookPath], {
+      encoding: "utf8",
+      env,
+      input: JSON.stringify({ workspacePaths: [tmp] }),
+    });
+    const active = JSON.parse(activeOut);
+    assert.ok(Array.isArray(active.injectSteps) && active.injectSteps.length === 1);
+    assert.match(active.injectSteps[0].systemMessage.systemMessage, /\.hardenshipignore/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
