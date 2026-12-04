@@ -4,7 +4,7 @@ Every finding carries a stable rule ID, severity level, CWE identifier, OWASP To
 
 ## Secret Hygiene (`SEC-*`)
 
-Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARIF output. Both UTF-8 and UTF-16-LE encodings are checked.
+Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARIF output. Both UTF-8 and UTF-16-LE encodings are checked. Secret patterns run on every file, including tests, docs, and comments; structural rules (`TB`, `PKG`, `RT`, `SEC-004`) skip whole-line comments and non-shipped test/example/docs trees unless `--include-tests` is set.
 
 | Rule ID | Severity | CWE | Description |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `TB-003` | High | CWE-295 | Disabled TLS certificate verification (`verify=False`, `rejectUnauthorized: false`, `InsecureSkipVerify: true`) or `"plain"` keystore fallback. |
 | `TB-004` | High | CWE-494 | Explicit unsigned update/manifest bypass (`allowUnsigned`, `skipSignature`, accepting unsigned manifests). |
 | `TB-005` | Medium | CWE-598 | Session or API token accepted or sent via URL query parameter (`?k=`, `?token=`, `?api_key=`). |
-| `TB-006` | Medium | CWE-215 | Unconditional API docs / OpenAPI schema (`docs_url`, `openapi_url`) or `DEBUG = True` in production code. |
+| `TB-006` | Medium | CWE-215 | Unconditional FastAPI docs / OpenAPI schema (`docs_url`, `openapi_url`, `redoc_url` set to a path), `app.run(debug=True)`, or module-level `DEBUG = True`. |
 | `TB-007` | High | CWE-502 | Unsafe deserialization or dynamic execution (`pickle.loads`, unsafe `yaml.load`, `marshal.loads`, `eval`, `new Function`, `subprocess(..., shell=True)`). |
 | `TB-008` | High | CWE-942 | Wildcard CORS origin (`*`) combined with credentials enabled. |
 | `TB-009` | High | CWE-89 | Dynamic SQL query constructed via string interpolation or formatting. |
@@ -36,7 +36,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `PKG-002` | Low | CWE-489 | Vite production config retains `console` and `debugger` statements (`esbuild.drop` missing). |
 | `PKG-003` | Medium | CWE-656 | PyInstaller `.spec` without native AOT compilation gate (PyInstaller 6+ ships readable `.pyc` archives). |
 | `PKG-004` | Critical | CWE-749 | Insecure Electron `webPreferences` (`nodeIntegration: true`, `contextIsolation: false`, `webSecurity: false`) or `asar: false`. |
-| `PKG-005` | Low | CWE-489 | Rust `Cargo.toml` missing `[profile.release]` `strip` / `lto` hardening. |
+| `PKG-005` | Low | CWE-489 | Rust crate or workspace root `Cargo.toml` missing `strip` or `lto` under `[profile.release]` (workspace members are skipped). |
 | `PKG-006` | High | CWE-494 | Unverified `curl | sh`, `wget | bash`, or `iwr | iex` command in scripts/CI. |
 | `PKG-007` | Low | CWE-1104 | Floating container base image tag (`:latest`) in a Dockerfile. |
 
@@ -54,11 +54,13 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | Rule ID | Severity | CWE | Description |
 | --- | --- | --- | --- |
 | `DIST-001` | High | CWE-540 | `.js.map` / `.css.map` sourcemap shipped in `dist/`. |
-| `DIST-002` | High | CWE-489 | `.pdb`, `.dSYM`, `.dwarf`, or `.dbg` debug symbol file shipped in `dist/`. |
-| `DIST-003` | Critical | CWE-200 | `.env` file or private keystore (`.key`, `.p12`, `.pfx`, `.jks`) shipped in `dist/`. |
+| `DIST-002` | High | CWE-489 | `.pdb`, `.dSYM`, `.dwarf`, or `.dbg` debug symbol file shipped in `dist/` (each `.dSYM` bundle reported once). |
+| `DIST-003` | Critical | CWE-200 | `.env` file or private keystore (`.key`, `.p12`, `.pfx`, `.jks`, `.ppk`, `id_rsa`, `id_ed25519`) shipped in `dist/`. |
 | `DIST-004` | Medium | CWE-540 | Raw source file (`.ts`, `.cs`, `.go`, `.rs`, `.java`, `.cpp`, `.c`) shipped in `dist/`. |
-| `DIST-005` | Medium | CWE-530 | Backup, log, or local database file (`.bak*`, `.orig`, `.log`, `.sqlite`, `.db`) shipped in `dist/`. |
-| `DIST-006` | High | CWE-527 | `.git/` metadata directory shipped in `dist/`. |
+| `DIST-005` | Medium | CWE-530 | Backup, log, or local database file (`.bak`, `.bak-*`, `*~`, `.orig`, `.log`, `.sqlite`, `.db`) shipped in `dist/`. |
+| `DIST-006` | High | CWE-527 | `.git/` metadata directory shipped in `dist/` (reported once per repository directory). |
 | `DIST-007` | High | CWE-656 | Uncompiled product `.py`/`.pyc`/`.pyo` shipped for a declared `--product-package`. |
-| `DIST-008` | Medium | CWE-354 | Missing SHA-256 release integrity manifest (`files.sha256` / `SHA256SUMS`). |
-| `DIST-009` | Medium | CWE-345 | Integrity manifest present without detached cryptographic signature (`.sig`, `.asc`, `.minisig`). |
+| `DIST-008` | Medium | CWE-354 | Missing SHA-256 release integrity manifest (`files.sha256` / `SHA256SUMS`) at the distribution root. |
+| `DIST-009` | Medium | CWE-345 | Root integrity manifest present without a root-level detached cryptographic signature (`.sig`, `.asc`, `.minisig`, `.p7s`). |
+
+The dist secret scan reads text, bundle, sourcemap, `.pem`, `.asar`, and credential files (`.npmrc`, `.pypirc`, `.netrc`, `.git-credentials`) in 1 MiB overlapping chunks, decoding UTF-16-LE at both byte alignments.

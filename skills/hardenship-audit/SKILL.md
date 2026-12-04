@@ -21,7 +21,7 @@ npx hardenship map . --format json
 npx hardenship scan . --format json
 ```
 
-If running inside a local checkout of HardenShip, invoke `node bin/hardenship.js` instead of `npx hardenship`.
+If running inside a local checkout of HardenShip, invoke `node bin/hardenship.js` instead of `npx hardenship`. Test, example, and docs trees are scanned for secrets only by default; add `--include-tests` when the audit scope includes them.
 
 From the output, establish your audit map:
 - **Detected stacks** (`python`, `nuitka`, `pyinstaller`, `electron`, `tauri`, `fastapi`, `vite`, `rust`, `go`, `dotnet`, `docker`).

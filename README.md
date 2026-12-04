@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=ea580c" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/dm/hardenship?color=ea580c" alt="npm monthly downloads" /></a>
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-ea580c" alt="Node.js >= 20" />
@@ -116,7 +117,7 @@ npx skills add TranHoaiPhu/hardenship
 # Install skills into the current project (.agents/skills by default)
 npx hardenship install
 
-# Target specific harnesses (claude, antigravity, cursor, codex, gemini, opencode, copilot, agents, all)
+# Target specific harnesses (claude, antigravity, cursor, codex, gemini, opencode, copilot, pi, agents, all)
 npx hardenship install --agent claude --agent cursor --scope project
 
 # List every supported harness and native command
@@ -237,8 +238,20 @@ jobs:
 
 ## Suppressing Known Exceptions
 
-- **File/directory exclusions**: create `.hardenshipignore` at the repository root using glob patterns (one per line, `#` for comments).
+- **File/directory exclusions**: create `.hardenshipignore` at the repository root using gitignore-style globs (one per line, `#` for comments). Patterns without a slash match at any depth (`*.min.js`), a leading `/` anchors to the root (`/legacy`), and `**` matches zero or more directories (`docs/**/generated`). Negation (`!pattern`) is not supported.
 - **Single-line suppression**: append `hardenship-ignore: RULE-ID` in a comment on the specific line (for example, `# hardenship-ignore: TB-003`).
+- **Non-shipped trees**: files under test, fixture, example, template, benchmark, and docs directories (and `*_test.go`, `test_*.py`, `*.test.ts`, `*.spec.js`) are scanned for leaked secrets only. Pass `--include-tests` to apply every rule there.
+- **Comments**: structural rules skip whole-line comments; secret patterns (`SEC-001`..`SEC-003`) still scan them.
+
+## Exit Codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success; no finding met the `--fail-on` threshold (default `none`). |
+| `1` | At least one finding met or exceeded `--fail-on`, or `doctor` validation failed. |
+| `2` | Usage or runtime error (unknown option, invalid `--format`/`--fail-on`, missing directory). |
+
+Options accept both `--flag value` and `--flag=value`.
 
 ---
 
@@ -258,6 +271,10 @@ npm test           # Run Node.js unit and CLI integration test suite
 npm run self-scan  # Dogfood HardenShip against itself
 npm run check      # Run all checks in sequence
 ```
+
+## Support
+
+If `hardenship` caught a leak or tightened a release pipeline for your team, consider starring the repository, opening ideas in [GitHub Discussions](https://github.com/TranHoaiPhu/hardenship/discussions), or supporting ongoing maintenance via [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
 
 ## License
 
