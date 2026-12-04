@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=ea580c" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/hardenship#provenance"><img src="https://img.shields.io/badge/npm-provenance-ea580c?logo=npm" alt="npm provenance" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/dm/hardenship?color=ea580c" alt="npm monthly downloads" /></a>
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c" alt="MIT License" /></a>
