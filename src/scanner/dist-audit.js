@@ -210,7 +210,7 @@ export function auditDist(distDir, options = {}) {
       hasDetachedSignature = true;
     }
 
-    // 1. Artifact surface checks (directory-level leaks such as .git/ or .dSYM/ report once).
+    // Directory-level leaks (.git/, .dSYM/) emit once per directory.
     for (const check of ARTIFACT_CHECKS) {
       if (check.test(file.relPosix, options)) {
         const location = check.groupBy ? check.groupBy(file.relPosix) : file.relPosix;
@@ -234,7 +234,6 @@ export function auditDist(distDir, options = {}) {
       }
     }
 
-    // 2. Dual-encoding chunked secret scan on readable text/bundle/config artifacts.
     if (TEXT_SCAN_EXTENSIONS.has(ext) || TEXT_SCAN_FILENAMES.has(base) || base.startsWith(".env")) {
       const seenForFile = new Set();
       const result = scanFileChunksDualEncoding(file.absPath, (text, encoding, byteOffset) => {
@@ -275,7 +274,6 @@ export function auditDist(distDir, options = {}) {
     }
   }
 
-  // 3. Release integrity checks (only when the folder actually contains deliverables).
   if (files.length > 0 && !options.skipIntegrityCheck) {
     if (!hasIntegrityManifest) {
       findings.push({

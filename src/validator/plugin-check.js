@@ -88,7 +88,6 @@ export function validatePluginRepository(rootDir) {
   const expectedName = pkg.name;
   const expectedVersion = pkg.version;
 
-  // 1. Validate direct manifests and name/version parity.
   for (const rel of DIRECT_MANIFESTS) {
     const full = path.join(root, rel);
     if (!fs.existsSync(full)) {
@@ -115,7 +114,6 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 1b. Validate Pi package resource paths in package.json if declared.
   if (pkg.pi && typeof pkg.pi === "object") {
     for (const field of ["extensions", "skills", "prompts", "themes"]) {
       const entries = pkg.pi[field];
@@ -138,7 +136,6 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 2. Validate marketplace manifests.
   for (const rel of MARKETPLACE_MANIFESTS) {
     const full = path.join(root, rel);
     if (!fs.existsSync(full)) {
@@ -163,7 +160,6 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 3. Validate hooks/hooks.json if present, including referenced plugin scripts.
   const hooksPath = path.join(root, "hooks", "hooks.json");
   if (fs.existsSync(hooksPath)) {
     try {
@@ -196,7 +192,6 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 4. Validate skills/*/SKILL.md frontmatter, length, and relative links.
   const skillsDir = path.join(root, "skills");
   if (!fs.existsSync(skillsDir)) {
     errors.push("Missing skills/ directory");
@@ -252,7 +247,6 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 5. Validate agent and command frontmatter so every harness can list them.
   for (const dirName of ["agents", "commands"]) {
     const dir = path.join(root, dirName);
     if (!fs.existsSync(dir)) {

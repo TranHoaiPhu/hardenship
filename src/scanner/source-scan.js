@@ -266,7 +266,6 @@ export function scanSource(targetDir, options = {}) {
       }
     }
 
-    // 1. Secret patterns across UTF-8 and UTF-16-LE (redacted: never emit the secret text).
     for (const enc of encodings) {
       const lines = enc.text.split(/\r\n|\r|\n/);
       for (const secretPattern of SECRET_PATTERNS) {
@@ -299,7 +298,6 @@ export function scanSource(targetDir, options = {}) {
       }
     }
 
-    // 2. Structural & line rules on the primary decoded source text.
     const utf8Text = encodings[0].text;
     const utf8Lines = utf8Text.split(/\r\n|\r|\n/);
 

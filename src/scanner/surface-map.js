@@ -80,8 +80,7 @@ const LOCKFILES = new Set([
 ]);
 
 /**
- * Map a repository's security architecture: trust-boundary zones, API/IPC entry points,
- * crypto/auth modules, build pipelines, and structural invariants for deep agent reasoning.
+ * Map trust-boundary zones, API/IPC routes, and build/signing posture for a repository.
  */
 export function mapSecuritySurface(targetDir, options = {}) {
   const startedAt = Date.now();
@@ -192,7 +191,6 @@ export function mapSecuritySurface(targetDir, options = {}) {
     }
   }
 
-  // Deduplicate and bound zone lists cleanly.
   const zoneSummary = {};
   for (const [key, data] of Object.entries(zones)) {
     const unique = [...new Set(data.files)].sort();
@@ -203,7 +201,6 @@ export function mapSecuritySurface(targetDir, options = {}) {
     };
   }
 
-  // Surface architectural hypotheses the agent must verify through logical code reading.
   const architecturalQuestions = [];
   if (zoneSummary["auth-and-crypto"].count > 0) {
     architecturalQuestions.push(
