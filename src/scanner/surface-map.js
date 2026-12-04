@@ -170,7 +170,7 @@ export function mapSecuritySurface(targetDir, options = {}) {
     const fileExt = path.extname(file.relPosix).toLowerCase();
     const activeExtractors = ROUTE_EXTRACTORS.filter((ext) => ext.extensions.has(fileExt));
     if (activeExtractors.length > 0) {
-      const lines = content.split(/\r?\n/);
+      const lines = content.split(/\r\n|\r|\n/);
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
         for (const ext of activeExtractors) {

@@ -57,7 +57,7 @@ export function buildThreatModel(targetDir, options = {}) {
       ],
       findings: byCategory([
         "SEC-001", "SEC-002", "SEC-003", "SEC-004",
-        "TB-001", "TB-006", "TB-008",
+        "TB-001", "TB-006", "TB-008", "TB-010",
         "PKG-001", "PKG-003", "PKG-005",
         "RT-001", "RT-002", "RT-005",
         "DIST-001", "DIST-002", "DIST-003", "DIST-004", "DIST-006", "DIST-007",

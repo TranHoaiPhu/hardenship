@@ -163,14 +163,32 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
-  // 3. Validate hooks/hooks.json if present.
+  // 3. Validate hooks/hooks.json if present, including referenced plugin scripts.
   const hooksPath = path.join(root, "hooks", "hooks.json");
   if (fs.existsSync(hooksPath)) {
     try {
       const hooks = JSON.parse(fs.readFileSync(hooksPath, "utf8"));
-      if (!hooks || typeof hooks.hooks !== "object") {
+      if (!hooks || typeof hooks.hooks !== "object" || hooks.hooks === null) {
         errors.push("hooks/hooks.json: missing top-level 'hooks' object");
       } else {
+        for (const [event, groups] of Object.entries(hooks.hooks)) {
+          if (!Array.isArray(groups)) {
+            errors.push(`hooks/hooks.json: ${event} must be an array`);
+            continue;
+          }
+          for (const group of groups) {
+            for (const hook of Array.isArray(group?.hooks) ? group.hooks : []) {
+              if (hook?.type !== "command" || typeof hook.command !== "string") {
+                continue;
+              }
+              for (const ref of hook.command.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^"'\s]+)/g)) {
+                if (!fs.existsSync(path.join(root, ref[1]))) {
+                  errors.push(`hooks/hooks.json: ${event} command references missing file (${ref[1]})`);
+                }
+              }
+            }
+          }
+        }
         checks.push("hooks:hooks/hooks.json");
       }
     } catch (err) {
@@ -207,11 +225,13 @@ export function validatePluginRepository(rootDir) {
       if (name !== entry.name) {
         errors.push(`skills/${entry.name}/SKILL.md: frontmatter name "${name}" does not match folder "${entry.name}"`);
       }
-      if (!SKILL_NAME_RE.test(name || "")) {
-        errors.push(`skills/${entry.name}/SKILL.md: invalid kebab-case name "${name}"`);
+      if (!SKILL_NAME_RE.test(name || "") || (name || "").length > 64) {
+        errors.push(`skills/${entry.name}/SKILL.md: invalid kebab-case name "${name}" (max 64 chars)`);
       }
       if (!description || !description.startsWith("Use when")) {
         errors.push(`skills/${entry.name}/SKILL.md: description should start with "Use when..."`);
+      } else if (description.length > 1024) {
+        errors.push(`skills/${entry.name}/SKILL.md: description is ${description.length} chars (max 1024)`);
       }
 
       // Check relative Markdown links outside code fences.
@@ -229,6 +249,28 @@ export function validatePluginRepository(rootDir) {
         }
       }
       checks.push(`skill:${entry.name}`);
+    }
+  }
+
+  // 5. Validate agent and command frontmatter so every harness can list them.
+  for (const dirName of ["agents", "commands"]) {
+    const dir = path.join(root, dirName);
+    if (!fs.existsSync(dir)) {
+      continue;
+    }
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort()) {
+      const parsed = parseFrontmatter(fs.readFileSync(path.join(dir, file), "utf8"));
+      if (parsed.error) {
+        errors.push(`${dirName}/${file}: ${parsed.error}`);
+        continue;
+      }
+      if (!parsed.fields.description) {
+        errors.push(`${dirName}/${file}: frontmatter description is missing`);
+      }
+      if (dirName === "agents" && parsed.fields.name !== file.replace(/\.md$/, "")) {
+        errors.push(`${dirName}/${file}: frontmatter name "${parsed.fields.name}" does not match file name`);
+      }
+      checks.push(`${dirName}:${file}`);
     }
   }
 

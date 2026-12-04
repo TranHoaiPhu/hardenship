@@ -8,11 +8,22 @@ import {
 } from "../constants.js";
 import {
   createIgnoreMatcher,
+  decodeUtf16Variants,
   isSourceCandidate,
   loadIgnorePatterns,
   walkFiles,
 } from "../utils/fs-walk.js";
-import { SECRET_PATTERNS, SOURCE_RULES } from "./rules.js";
+import { SECRET_PATTERNS, SOURCE_RULES, isCommentLine } from "./rules.js";
+
+const NON_SHIPPED_DIR_RE = /(?:^|\/)(?:tests?|__tests__|__mocks__|spec|specs|testing|testdata|fixtures?|examples?|__examples?[^/]*|samples?|templates?|docs?|docs_src|benchmarks?|fuzz|e2e)\//i;
+const NON_SHIPPED_FILE_RE = /(?:^test_[^/]*\.py|_test\.(?:py|go|rs)|\.(?:test|spec)\.[cm]?[jt]sx?|^conftest\.py)$/i;
+
+/**
+ * True for paths under test, fixture, example, benchmark, or documentation trees.
+ */
+export function isNonShippedPath(relPosix) {
+  return NON_SHIPPED_DIR_RE.test(relPosix) || NON_SHIPPED_FILE_RE.test(path.posix.basename(relPosix));
+}
 
 const INLINE_IGNORE_RE = /hardenship-ignore(?::\s*([A-Z0-9,\-\s]+))?/i;
 
@@ -190,9 +201,31 @@ export function scanSource(targetDir, options = {}) {
   });
   const stacks = detectStacks(rootDir, allFiles);
 
+  const textCache = new Map();
+  const ruleContext = {
+    rootDir,
+    fileList: allFiles.map((f) => f.relPosix),
+    readText(relPosix) {
+      if (!textCache.has(relPosix)) {
+        let text = null;
+        try {
+          const abs = path.join(rootDir, ...relPosix.split("/"));
+          if (fs.statSync(abs).size <= MAX_SOURCE_FILE_BYTES) {
+            text = fs.readFileSync(abs, "utf8");
+          }
+        } catch {
+          text = null;
+        }
+        textCache.set(relPosix, text);
+      }
+      return textCache.get(relPosix);
+    },
+  };
+
   const findings = [];
   let scannedFiles = 0;
   let skippedLargeFiles = 0;
+  let secretsOnlyFiles = 0;
 
   for (const file of allFiles) {
     if (!isSourceCandidate(file.absPath)) {
@@ -216,16 +249,26 @@ export function scanSource(targetDir, options = {}) {
       continue;
     }
     scannedFiles += 1;
+    // Test, fixture, example, and docs trees are not shipped: scan them for leaked secrets only.
+    const secretsOnly = !options.includeTests && isNonShippedPath(file.relPosix);
+    if (secretsOnly) {
+      secretsOnlyFiles += 1;
+    }
 
-    const encodings = [{ label: "utf-8", text: rawBuffer.toString("utf8") }];
-    if (rawBuffer.includes(0) && rawBuffer.length >= 4) {
-      const evenLen = rawBuffer.length - (rawBuffer.length % 2);
-      encodings.push({ label: "utf-16-le", text: rawBuffer.subarray(0, evenLen).toString("utf16le") });
+    // A UTF-16-LE BOM marks the decoded wide text as the primary source for every rule.
+    const hasUtf16Bom = rawBuffer.length >= 2 && rawBuffer[0] === 0xff && rawBuffer[1] === 0xfe;
+    const encodings = hasUtf16Bom
+      ? [{ label: "utf-16-le", text: rawBuffer.subarray(2, 2 + ((rawBuffer.length - 2) & ~1)).toString("utf16le") }]
+      : [{ label: "utf-8", text: rawBuffer.toString("utf8").replace(/^\uFEFF/, "") }];
+    if (!hasUtf16Bom && rawBuffer.includes(0)) {
+      for (const text of decodeUtf16Variants(rawBuffer)) {
+        encodings.push({ label: "utf-16-le", text });
+      }
     }
 
     // 1. Secret patterns across UTF-8 and UTF-16-LE (redacted: never emit the secret text).
     for (const enc of encodings) {
-      const lines = enc.text.split(/\r?\n/);
+      const lines = enc.text.split(/\r\n|\r|\n/);
       for (const secretPattern of SECRET_PATTERNS) {
         for (let idx = 0; idx < lines.length; idx += 1) {
           const lineText = lines[idx];
@@ -256,12 +299,18 @@ export function scanSource(targetDir, options = {}) {
       }
     }
 
-    // 2. Structural & line rules on UTF-8 source text.
+    // 2. Structural & line rules on the primary decoded source text.
     const utf8Text = encodings[0].text;
-    const utf8Lines = utf8Text.split(/\r?\n/);
+    const utf8Lines = utf8Text.split(/\r\n|\r|\n/);
 
     for (const rule of SOURCE_RULES) {
+      if (secretsOnly && rule.category !== "secrets") {
+        continue;
+      }
       if (!isRuleApplicableToFile(rule, file.relPosix)) {
+        continue;
+      }
+      if (rule.applies && !rule.applies(file.relPosix, utf8Text, ruleContext)) {
         continue;
       }
 
@@ -269,7 +318,7 @@ export function scanSource(targetDir, options = {}) {
         if (INLINE_IGNORE_RE.test(utf8Lines[0] || "") && isInlineIgnored(utf8Lines[0], rule.id)) {
           continue;
         }
-        const hits = rule.check(utf8Text, file.relPosix);
+        const hits = rule.check(utf8Text, file.relPosix, ruleContext);
         for (const hit of hits) {
           const hitLineText = utf8Lines[(hit.line || 1) - 1] || "";
           if (isInlineIgnored(hitLineText, rule.id)) {
@@ -291,7 +340,7 @@ export function scanSource(targetDir, options = {}) {
       } else if (rule.mode === "line") {
         for (let idx = 0; idx < utf8Lines.length; idx += 1) {
           const lineText = utf8Lines[idx];
-          if (isInlineIgnored(lineText, rule.id)) {
+          if (isCommentLine(lineText) || isInlineIgnored(lineText, rule.id)) {
             continue;
           }
           rule.regex.lastIndex = 0;
@@ -336,6 +385,7 @@ export function scanSource(targetDir, options = {}) {
       totalFilesDiscovered: allFiles.length,
       scannedFiles,
       skippedLargeFiles,
+      secretsOnlyFiles,
       durationMs: Date.now() - startedAt,
     },
     score: computeHardeningScore(findings),

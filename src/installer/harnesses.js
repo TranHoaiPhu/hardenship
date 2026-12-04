@@ -71,7 +71,9 @@ export function listBundledSkills(packageRoot = PACKAGE_ROOT) {
   }
   return fs
     .readdirSync(skillsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(skillsDir, entry.name, "SKILL.md")))
+    .filter((entry) => entry.isDirectory()
+      && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.name)
+      && fs.existsSync(path.join(skillsDir, entry.name, "SKILL.md")))
     .map((entry) => entry.name)
     .sort();
 }
@@ -128,8 +130,13 @@ export function installSkills(options = {}) {
     for (const skill of skillNames) {
       const srcDir = path.join(packageRoot, "skills", skill);
       const destDir = path.join(baseDest, skill);
+      if (path.resolve(srcDir).toLowerCase() === path.resolve(destDir).toLowerCase()) {
+        continue;
+      }
       actions.push({ agent: agentKey, skill, srcDir, destDir, dryRun });
       if (!dryRun) {
+        // Replace the whole skill folder so files removed upstream do not linger after upgrades.
+        fs.rmSync(destDir, { recursive: true, force: true });
         copyDirRecursive(srcDir, destDir);
       }
     }

@@ -25,6 +25,21 @@ function sarifSecuritySeverity(severity) {
   }
 }
 
+/**
+ * Encode a relative POSIX path as a SARIF artifactLocation URI reference (RFC 3986).
+ */
+export function toSarifUri(relPosix) {
+  const value = String(relPosix || ".").replace(/\\/g, "/");
+  return value
+    .split("/")
+    .map((segment) => encodeURIComponent(segment).replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`))
+    .join("/");
+}
+
+function mdCell(text) {
+  return String(text ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
 export function formatSarif(report) {
   const rulesMap = new Map();
   for (const item of report.findings) {
@@ -54,6 +69,9 @@ export function formatSarif(report) {
     }
   }
 
+  const rules = [...rulesMap.values()];
+  const ruleIndex = new Map(rules.map((rule, idx) => [rule.id, idx]));
+
   const sarif = {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -63,19 +81,21 @@ export function formatSarif(report) {
           driver: {
             name: TOOL_NAME,
             version: TOOL_VERSION,
+            semanticVersion: TOOL_VERSION,
             informationUri: TOOL_URI,
-            rules: [...rulesMap.values()],
+            rules,
           },
         },
         results: report.findings.map((item) => ({
           ruleId: item.ruleId,
+          ruleIndex: ruleIndex.get(item.ruleId),
           level: sarifLevel(item.severity),
           message: { text: `${item.detail} Remediation: ${item.remediation}` },
           locations: [
             {
               physicalLocation: {
-                artifactLocation: { uri: item.file },
-                region: { startLine: Math.max(1, item.line || 1) },
+                artifactLocation: { uri: toSarifUri(item.file), uriBaseId: "%SRCROOT%" },
+                region: { startLine: Math.max(1, Math.trunc(Number(item.line)) || 1) },
               },
             },
           ],
@@ -100,7 +120,10 @@ export function formatReportTerminal(report) {
     lines.push(`Detected stacks: ${report.stacks.join(", ")}`);
   }
   if (report.mode === "source-scan") {
-    lines.push(`Scanned ${report.stats.scannedFiles} file(s) in ${report.stats.durationMs}ms`);
+    const secretsOnly = report.stats.secretsOnlyFiles
+      ? ` (${report.stats.secretsOnlyFiles} test/example/docs file(s) secrets-only)`
+      : "";
+    lines.push(`Scanned ${report.stats.scannedFiles} file(s)${secretsOnly} in ${report.stats.durationMs}ms`);
   } else {
     lines.push(
       `Audited ${report.stats.totalFiles} packaged file(s) (${report.stats.textFilesScanned} text/config scanned) in ${report.stats.durationMs}ms`
@@ -154,7 +177,7 @@ export function formatReportMarkdown(report) {
   lines.push("| --- | --- | --- | --- | --- |");
   for (const f of report.findings) {
     const loc = f.line > 1 ? `\`${f.file}:${f.line}\`` : `\`${f.file}\``;
-    lines.push(`| ${f.severity.toUpperCase()} | \`${f.ruleId}\` | ${loc} | ${f.title} | ${f.cwe || "-"} |`);
+    lines.push(`| ${f.severity.toUpperCase()} | \`${f.ruleId}\` | ${mdCell(loc)} | ${mdCell(f.title)} | ${f.cwe || "-"} |`);
   }
 
   lines.push("");

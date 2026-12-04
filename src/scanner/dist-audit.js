@@ -27,6 +27,10 @@ const ARTIFACT_CHECKS = [
     cwe: "CWE-489",
     owasp: "A05:2021",
     test: (rel) => /\.(?:pdb|dwp|dwarf|dbg)$/i.test(rel) || /\.dsym\//i.test(rel),
+    groupBy: (rel) => {
+      const idx = rel.search(/\.dsym\//i);
+      return idx >= 0 ? rel.slice(0, idx + 5) : rel;
+    },
     remediation: "Strip debug symbols during release builds and archive .pdb/.dSYM files outside the distributed package.",
   },
   {
@@ -37,8 +41,9 @@ const ARTIFACT_CHECKS = [
     owasp: "A02:2021",
     test: (rel) => {
       const base = path.basename(rel).toLowerCase();
-      return (base === ".env" || (base.startsWith(".env.") && !base.endsWith(".example") && !base.endsWith(".sample")))
-        || /\.(?:key|p12|pfx|jks|keystore)$/i.test(base);
+      return (base === ".env" || (base.startsWith(".env.") && !/\.(?:example|sample|template|dist)$/.test(base)))
+        || PRIVATE_KEY_FILENAMES.has(base)
+        || /\.(?:key|p12|pfx|jks|keystore|ppk)$/i.test(base);
     },
     remediation: "Never bundle .env files or private keystores inside release artifacts; configure runtime secrets via host secret stores.",
   },
@@ -59,7 +64,7 @@ const ARTIFACT_CHECKS = [
     owasp: "A05:2021",
     test: (rel) => {
       const base = path.basename(rel).toLowerCase();
-      return /\.bak(?:[^/]*)?$/i.test(base) || /\.(?:orig|tmp|swp|log|sqlite|sqlite3|db)$/i.test(base);
+      return /\.bak(?:$|[\d._-])/i.test(base) || base.endsWith("~") || /\.(?:orig|tmp|swp|log|sqlite|sqlite3|db)$/i.test(base);
     },
     remediation: "Build release artifacts from a clean git checkout in an isolated staging directory; never package live install or data folders.",
   },
@@ -70,6 +75,10 @@ const ARTIFACT_CHECKS = [
     cwe: "CWE-527",
     owasp: "A05:2021",
     test: (rel) => /(?:^|\/)\.git\//i.test(rel),
+    groupBy: (rel) => {
+      const m = /(?:^|\/)\.git\//i.exec(rel);
+      return rel.slice(0, m.index + m[0].length - 1);
+    },
     remediation: "Exclude .git/ from distribution archives so full repository history and metadata are never shipped.",
   },
   {
@@ -96,11 +105,22 @@ const ARTIFACT_CHECKS = [
   },
 ];
 
+const PRIVATE_KEY_FILENAMES = new Set(["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
+
 const TEXT_SCAN_EXTENSIONS = new Set([
   ".js",
   ".mjs",
   ".cjs",
+  ".jsx",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".vue",
+  ".svelte",
+  ".map",
   ".json",
+  ".jsonc",
   ".html",
   ".htm",
   ".css",
@@ -110,6 +130,7 @@ const TEXT_SCAN_EXTENSIONS = new Set([
   ".toml",
   ".ini",
   ".cfg",
+  ".conf",
   ".txt",
   ".md",
   ".env",
@@ -121,6 +142,17 @@ const TEXT_SCAN_EXTENSIONS = new Set([
   ".cmd",
   ".config",
   ".properties",
+  ".pem",
+  ".asar",
+]);
+
+const TEXT_SCAN_FILENAMES = new Set([
+  ".npmrc",
+  ".pypirc",
+  ".netrc",
+  ".git-credentials",
+  ".dockercfg",
+  ...PRIVATE_KEY_FILENAMES,
 ]);
 
 const MANIFEST_NAMES = new Set([
@@ -159,6 +191,7 @@ export function auditDist(distDir, options = {}) {
 
   const findings = [];
   const extensionCounts = {};
+  const reportedGroups = new Set();
   let hasIntegrityManifest = false;
   let hasDetachedSignature = false;
   let textFilesScanned = 0;
@@ -167,18 +200,25 @@ export function auditDist(distDir, options = {}) {
   for (const file of files) {
     const base = path.basename(file.relPosix).toLowerCase();
     const ext = path.extname(base) || "(none)";
+    const atRoot = !file.relPosix.includes("/");
     extensionCounts[ext] = (extensionCounts[ext] || 0) + 1;
 
-    if (MANIFEST_NAMES.has(base)) {
+    if (atRoot && MANIFEST_NAMES.has(base)) {
       hasIntegrityManifest = true;
     }
-    if (SIGNATURE_EXTENSIONS.has(ext)) {
+    if (atRoot && SIGNATURE_EXTENSIONS.has(ext)) {
       hasDetachedSignature = true;
     }
 
-    // 1. Artifact surface checks.
+    // 1. Artifact surface checks (directory-level leaks such as .git/ or .dSYM/ report once).
     for (const check of ARTIFACT_CHECKS) {
       if (check.test(file.relPosix, options)) {
+        const location = check.groupBy ? check.groupBy(file.relPosix) : file.relPosix;
+        const groupKey = `${check.id}:${location}`;
+        if (reportedGroups.has(groupKey)) {
+          continue;
+        }
+        reportedGroups.add(groupKey);
         findings.push({
           ruleId: check.id,
           title: check.title,
@@ -186,16 +226,16 @@ export function auditDist(distDir, options = {}) {
           severity: check.severity,
           cwe: check.cwe,
           owasp: check.owasp,
-          file: file.relPosix,
+          file: location,
           line: 1,
-          detail: `Packaged artifact matched ${check.id}: ${file.relPosix}`,
+          detail: `Packaged artifact matched ${check.id}: ${location}`,
           remediation: check.remediation,
         });
       }
     }
 
     // 2. Dual-encoding chunked secret scan on readable text/bundle/config artifacts.
-    if (TEXT_SCAN_EXTENSIONS.has(ext) || base.startsWith(".env")) {
+    if (TEXT_SCAN_EXTENSIONS.has(ext) || TEXT_SCAN_FILENAMES.has(base) || base.startsWith(".env")) {
       const seenForFile = new Set();
       const result = scanFileChunksDualEncoding(file.absPath, (text, encoding, byteOffset) => {
         for (const pattern of SECRET_PATTERNS) {
@@ -219,7 +259,7 @@ export function auditDist(distDir, options = {}) {
               owasp: pattern.owasp,
               file: file.relPosix,
               line: 1,
-              detail: `${pattern.name} found in release file (${encoding}, near byte ${byteOffset}, value redacted).`,
+              detail: `${pattern.name} found in release file (${encoding}, chunk at byte ${byteOffset}, value redacted).`,
               remediation: pattern.remediation,
             });
             break;

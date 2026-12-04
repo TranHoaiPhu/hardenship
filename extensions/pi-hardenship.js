@@ -19,6 +19,17 @@ function resolveTarget(inputPath, ctx) {
   return path.resolve(base, String(inputPath).trim());
 }
 
+// Command handler failures are only logged by the host, so surface them to the user directly.
+function safeCommand(handler) {
+  return async (args, ctx) => {
+    try {
+      await handler(typeof args === "string" ? args : "", ctx);
+    } catch (err) {
+      ctx?.ui?.notify?.(`HardenShip error: ${err && err.message ? err.message : String(err)}`, "error");
+    }
+  };
+}
+
 /**
  * Native Pi coding agent extension for HardenShip.
  * Exposes defensive static-analysis tools directly to the model and slash commands to the TUI.
@@ -71,12 +82,16 @@ export default function hardenshipPiExtension(pi) {
           enum: ["text", "json"],
           description: "Output format (text or json).",
         },
+        includeTests: {
+          type: "boolean",
+          description: "Apply all rules to test, example, and docs trees (default: secrets only).",
+        },
       },
       additionalProperties: false,
     },
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const target = resolveTarget(params?.path, ctx);
-      const report = scanSource(target);
+      const report = scanSource(target, { includeTests: params?.includeTests === true });
       const text = params?.format === "json"
         ? JSON.stringify(report, null, 2)
         : formatReportTerminal(report);
@@ -116,7 +131,9 @@ export default function hardenshipPiExtension(pi) {
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const target = resolveTarget(params?.path, ctx);
       const report = auditDist(target, {
-        productPackages: Array.isArray(params?.productPackages) ? params.productPackages : [],
+        productPackages: Array.isArray(params?.productPackages)
+          ? params.productPackages.filter((p) => typeof p === "string" && p.trim()).map((p) => p.trim())
+          : [],
       });
       return {
         content: [{ type: "text", text: formatReportTerminal(report) }],
@@ -175,7 +192,7 @@ export default function hardenshipPiExtension(pi) {
 
   pi.registerCommand("hardenship-scan", {
     description: "Run HardenShip defensive source scan on the workspace or given directory",
-    handler: async (args, ctx) => {
+    handler: safeCommand(async (args, ctx) => {
       const target = resolveTarget(args, ctx);
       const report = scanSource(target);
       const level = report.summary.critical > 0 || report.summary.high > 0 ? "warning" : "info";
@@ -183,25 +200,25 @@ export default function hardenshipPiExtension(pi) {
         `HardenShip scan (${report.score}/100): ${report.summary.critical} critical, ${report.summary.high} high, ${report.summary.medium} medium, ${report.summary.low} low (${report.stats.scannedFiles} files)`,
         level
       );
-    },
+    }),
   });
 
   pi.registerCommand("hardenship-map", {
     description: "Map trust-boundary zones and API/IPC entry points for the workspace",
-    handler: async (args, ctx) => {
+    handler: safeCommand(async (args, ctx) => {
       const target = resolveTarget(args, ctx);
       const surface = mapSecuritySurface(target);
       ctx.ui.notify(
         `HardenShip map: stacks=[${surface.stacks.join(", ") || "generic"}], routes=${surface.entryPoints.total}, auth=${surface.zones["auth-and-crypto"].count}, build=${surface.zones["packaging-and-build"].count}`,
         "info"
       );
-    },
+    }),
   });
 
   pi.registerCommand("hardenship-dist", {
     description: "Audit a release/dist directory for packaging leaks and secrets",
-    handler: async (args, ctx) => {
-      if (!args || !args.trim()) {
+    handler: safeCommand(async (args, ctx) => {
+      if (!args.trim()) {
         ctx.ui.notify("Usage: /hardenship-dist <dist-dir>", "warning");
         return;
       }
@@ -212,6 +229,6 @@ export default function hardenshipPiExtension(pi) {
         `HardenShip dist (${report.score}/100): ${report.findings.length} finding(s) across ${report.stats.totalFiles} packaged file(s)`,
         level
       );
-    },
+    }),
   });
 }

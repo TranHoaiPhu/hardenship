@@ -119,11 +119,18 @@ export function buildHardeningPlan(targetDir, options = {}) {
 
   const byLayer = {
     layer0: allFindings.filter((f) => f.category === "secrets" || ["TB-001", "TB-002", "TB-008"].includes(f.ruleId)),
-    layer1: allFindings.filter((f) => f.category === "packaging" || ["PKG-001", "PKG-002", "PKG-003", "PKG-004", "PKG-005"].includes(f.ruleId)),
-    layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "PKG-006"].includes(f.ruleId)),
-    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007"].includes(f.ruleId)),
+    layer1: allFindings.filter((f) => f.category === "packaging"),
+    layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "TB-010", "PKG-006"].includes(f.ruleId)),
+    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007", "TB-009"].includes(f.ruleId)),
     layer4: [],
   };
+  // Every finding must land in at least one layer; unmapped rules default to runtime hardening.
+  const placed = new Set(Object.values(byLayer).flat());
+  for (const finding of allFindings) {
+    if (!placed.has(finding)) {
+      byLayer.layer3.push(finding);
+    }
+  }
 
   return {
     tool: "hardenship",

@@ -64,10 +64,12 @@ test("Pi extension registers 4 tools and 3 commands and executes cleanly", async
   }
 });
 
-test("Claude Code SessionStart hook prints valid JSON context", () => {
+test("Claude Code SessionStart hook prints hookSpecificOutput JSON context", () => {
   const hookPath = path.join(PACKAGE_ROOT, "hooks", "session-context.js");
   const out = execFileSync(process.execPath, [hookPath], { encoding: "utf8" });
   const parsed = JSON.parse(out);
-  assert.equal(typeof parsed.additional_context, "string");
-  assert.ok(parsed.additional_context.includes("hardenship-audit"));
+  assert.deepEqual(Object.keys(parsed), ["hookSpecificOutput"]);
+  assert.equal(parsed.hookSpecificOutput.hookEventName, "SessionStart");
+  assert.equal(typeof parsed.hookSpecificOutput.additionalContext, "string");
+  assert.ok(parsed.hookSpecificOutput.additionalContext.includes("hardenship-audit"));
 });

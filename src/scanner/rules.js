@@ -3,13 +3,15 @@ import { shannonEntropy } from "../utils/fs-walk.js";
 // Pattern fragments are joined dynamically so rule definitions do not match themselves.
 const P = (...parts) => parts.join("");
 
-const PLACEHOLDER_RE = /(?:example|sample|placeholder|changeme|your[_-]|dummy|fake|test[_-]?key|redacted|xxxx|000000|123456|abcdef)/i;
+const PLACEHOLDER_RE = /(?:example|sample|placeholder|changeme|your[_-]|dummy|fake|test[_-]?key|tests?[_-]|insecure|not[_-]?secret|redacted|xxxx|000000|123456|abcdef)/i;
+const WORD_LIST_RE = /^[a-z]+(?:[_.-][a-z]+)+$/i;
+const PASSWORD_HASH_RE = /^(?:(?:md5|sha1|sha256|sha512|pbkdf2_sha1|pbkdf2_sha256|argon2\w*|bcrypt\w*|scrypt)\$|\$(?:2[abxy]?|argon2\w*|scrypt|[156])\$)/i;
 
 function isLikelySecretValue(value) {
   if (!value || value.length < 16) {
     return false;
   }
-  if (PLACEHOLDER_RE.test(value)) {
+  if (PLACEHOLDER_RE.test(value) || WORD_LIST_RE.test(value) || PASSWORD_HASH_RE.test(value)) {
     return false;
   }
   if (!/[0-9_\-./+=~]/.test(value)) {
@@ -164,9 +166,15 @@ export const SOURCE_RULES = [
     cwe: "CWE-215",
     owasp: "A05:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
-    mode: "line",
-    regex: /(?:docs_url\s*=\s*["'][^"']+["']|openapi_url\s*=\s*["'][^"']+["']|app\.run\([^)]*debug\s*=\s*True|\bDEBUG\s*=\s*True\b)/,
-    detail: "Production builds that expose OpenAPI/Swagger or debug mode disclose full route contracts, schemas, and internal stack traces.",
+    mode: "file",
+    check(content) {
+      const isFastApi = /\bFastAPI\s*\(/.test(content);
+      const docsRe = /(?<![\w.])(?:docs_url|openapi_url|redoc_url)\s*=\s*["'][^"']+["']/;
+      const debugRe = /(?:^DEBUG\s*=\s*True\b|\bapp\.run\([^)]{0,400}\bdebug\s*=\s*True)/;
+      return collectLineHits(content, (line) =>
+        debugRe.test(line) || (isFastApi && docsRe.test(line) && !/get_(?:swagger_ui|redoc)_html\s*\(/.test(line)),
+      "Production builds that expose OpenAPI/Swagger or debug mode disclose full route contracts, schemas, and internal stack traces.");
+    },
     remediation: "Gate docs_url, openapi_url, and debug flags behind an explicit development-only environment check and force them off in frozen/production builds.",
   },
   {
@@ -178,7 +186,7 @@ export const SOURCE_RULES = [
     owasp: "A08:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
     mode: "line",
-    regex: /(?:\bpickle\.loads?\(|\byaml\.load\([^)]*(?!Loader\s*=\s*yaml\.SafeLoader)[^)]*\)|\bmarshal\.loads\(|(?<![.\w])eval\((?!["']use strict["'])|\bnew\s+Function\(|subprocess\.(?:run|Popen|call)\([^)]*shell\s*=\s*True)/,
+    regex: /(?:\bpickle\.loads?\((?!\s*pickle\.dumps\()|\byaml\.load\((?![^)]{0,400}\bLoader\s*=\s*(?:yaml\.)?C?(?:Safe|Base)Loader\b)|\bmarshal\.loads\(|(?<![.\w:])(?<!\b(?:def|function)\s{1,8})eval\((?!["']use strict["'])|\bnew\s+Function\(|subprocess\.(?:run|Popen|call|check_output|check_call)\([^)]{0,400}shell\s*=\s*True)/,
     detail: "Unsafe deserialization, eval, or shell=True enables arbitrary code/command execution on untrusted input.",
     remediation: "Use JSON or yaml.safe_load, pass argument arrays to subprocess with shell=False, and remove eval/new Function calls.",
   },
@@ -210,7 +218,7 @@ export const SOURCE_RULES = [
     owasp: "A03:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".cs", ".java"],
     mode: "line",
-    regex: /\.(?:execute|executemany|query|raw)\(\s*(?:f["'](?:SELECT|INSERT|UPDATE|DELETE)\b|`(?:SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{|["'](?:SELECT|INSERT|UPDATE|DELETE)\b[^"']*["']\s*(?:\+|%\s*\(?|\.format\())/i,
+    regex: /\.(?:execute|executemany|query|raw)\(\s*(?:[fF]["'](?:SELECT|INSERT|UPDATE|DELETE|select|insert|update|delete)\b|`(?:SELECT|INSERT|UPDATE|DELETE|select|insert|update|delete)\b[^`]{0,400}\$\{|(["'])(?:SELECT|INSERT|UPDATE|DELETE|select|insert|update|delete)\b(?:(?!\1).){0,400}\1\s*(?:\+(?!\s*[A-Z][A-Z0-9_]*\b(?!\s*\())|%\s*\(?|\.format\())/,
     detail: "Interpolating variables directly into SQL statements risks SQL injection.",
     remediation: "Use parameterized queries/prepared statements (`?`, `%s`, `$1`) and never concatenate untrusted values into SQL text.",
   },
@@ -223,7 +231,7 @@ export const SOURCE_RULES = [
     owasp: "A02:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".rs", ".cs", ".java"],
     mode: "line",
-    regex: new RegExp(P("(?:MODE_", "ECB|modes\\.", "ECB|aes-\\d+-", "ecb|CipherMode\\.", "ECB|(?:md5|sha1)\\([^)]*(?:password|passwd|secret|token))"), "i"),
+    regex: new RegExp(P("(?:MODE_", "ECB|modes\\.", "ECB|aes-\\d+-", "ecb|CipherMode\\.", "ECB|(?:md5|sha1)\\([^)]{0,200}(?:password|passwd|secret|token))"), "i"),
     detail: "AES-ECB leaks plaintext block patterns and unsalted MD5/SHA-1 is broken for password or secret hashing.",
     remediation: "Use authenticated encryption (AES-GCM or ChaCha20-Poly1305) and memory-hard KDFs (Argon2id or scrypt/PBKDF2-HMAC-SHA256) for credentials.",
   },
@@ -237,6 +245,20 @@ export const SOURCE_RULES = [
     cwe: "CWE-540",
     owasp: "A05:2021",
     filenameRegex: /(?:vite|webpack|rollup|esbuild|next|nuxt|tsconfig)\.config\.|^tsconfig.*\.json$/i,
+    applies(relPosix, content, ctx) {
+      const base = relPosix.split("/").pop();
+      if (!/^tsconfig.*\.json$/i.test(base)) {
+        return true;
+      }
+      // tsconfig sourcemaps only ship when tsc emits the bundle itself.
+      if (/"noEmit"\s*:\s*true/.test(content)) {
+        return false;
+      }
+      const dir = relPosix.includes("/") ? relPosix.slice(0, relPosix.lastIndexOf("/") + 1) : "";
+      return !ctx.fileList.some((rel) => rel.startsWith(dir)
+        && !rel.slice(dir.length).includes("/")
+        && /^(?:vite|webpack|rollup|esbuild|next|nuxt|rspack|tsup)\.config\./i.test(rel.slice(dir.length)));
+    },
     mode: "line",
     regex: /(?:"?sourcemap"?\s*:\s*(?:true|["'](?:inline|both|hidden)["'])|"?sourceMap"?\s*:\s*true|\bdevtool\s*:\s*["'](?:source-map|inline-source-map|eval-source-map)["'])/,
     detail: "Shipping JavaScript/TypeScript sourcemaps reconstructs full original frontend source code directly from production assets.",
@@ -252,7 +274,7 @@ export const SOURCE_RULES = [
     filenameRegex: /^vite\.config\.(?:js|ts|mjs|cjs)$/i,
     mode: "file",
     check(content) {
-      if (!/drop\s*:\s*\[[^\]]*debugger/i.test(content) && !/drop_console\s*:\s*true/i.test(content)) {
+      if (!/drop\s*:\s*\[[^\]]{0,200}debugger/i.test(content) && !/drop_console\s*:\s*true/i.test(content)) {
         return [{ line: 1, detail: "Vite production build retains console logs and debugger statements unless esbuild.drop is configured." }];
       }
       return [];
@@ -299,11 +321,25 @@ export const SOURCE_RULES = [
     owasp: "A05:2021",
     filenameRegex: /^cargo\.toml$/i,
     mode: "file",
-    check(content) {
-      if (/\[package\]/.test(content) && (!/\[profile\.release\]/.test(content) || !/\bstrip\s*=/.test(content))) {
-        return [{ line: 1, detail: "Cargo.toml does not set `strip = true` and `lto = true` under `[profile.release]`, shipping full symbol tables in release binaries." }];
+    check(content, relPosix, ctx) {
+      if (!/^\s*\[package\]/m.test(content) && !/^\s*\[workspace\]/m.test(content)) {
+        return [];
       }
-      return [];
+      // Cargo ignores [profile.*] in workspace members, so only evaluate the workspace root.
+      if (!/^\s*\[workspace\]/m.test(content) && ctx && isCargoWorkspaceMember(relPosix, ctx)) {
+        return [];
+      }
+      const section = tomlSection(content, "profile.release");
+      const hasStrip = section !== null && /^\s*strip\s*=/m.test(section.body);
+      const hasLto = section !== null && /^\s*lto\s*=/m.test(section.body);
+      if (hasStrip && hasLto) {
+        return [];
+      }
+      const missing = [!hasStrip ? "`strip`" : null, !hasLto ? "`lto`" : null].filter(Boolean).join(" and ");
+      return [{
+        line: section ? section.line : findFirstLine(content, /^\s*\[(?:package|workspace)\]/),
+        detail: `Cargo.toml \`[profile.release]\` does not set ${missing}, shipping full symbol tables or unoptimized release binaries.`,
+      }];
     },
     remediation: "Configure `[profile.release]` with `strip = true`, `lto = true`, `codegen-units = 1`, and `panic = \"abort\"` for hardened release builds.",
   },
@@ -317,7 +353,7 @@ export const SOURCE_RULES = [
     extensions: [".sh", ".bash", ".yml", ".yaml", ".dockerfile", ".ps1"],
     filenameRegex: /^(?:dockerfile|makefile)$/i,
     mode: "line",
-    regex: /(?:curl\s+[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash)\b|wget\s+[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash)\b|Invoke-Expression\s*\(\s*\(New-Object|iwr\s+[^\n|]*\|\s*iex\b)/i,
+    regex: /(?:\bcurl\s[^\n|]{0,400}\|\s*(?:sudo\s+)?(?:sh|bash)\b|\bwget\s[^\n|]{0,400}\|\s*(?:sudo\s+)?(?:sh|bash)\b|Invoke-Expression\s*\(\s*\(New-Object|\biwr\s[^\n|]{0,400}\|\s*iex\b)/i,
     detail: "Piping remote network scripts straight into a shell skips checksum and signature verification.",
     remediation: "Download version-pinned release artifacts, verify SHA-256 digests or signatures, and then execute.",
   },
@@ -346,7 +382,7 @@ export const SOURCE_RULES = [
     owasp: "A05:2021",
     extensions: [".py", ".js", ".ts", ".go", ".rs"],
     mode: "line",
-    regex: /(?:host\s*[:=]\s*["']0\.0\.0\.0["']|listen\([^)]*["']0\.0\.0\.0["']|uvicorn\.run\([^)]*["']0\.0\.0\.0["'])/,
+    regex: /(?:host\s*[:=]\s*["']0\.0\.0\.0["']|listen\([^)]{0,200}["']0\.0\.0\.0["']|uvicorn\.run\([^)]{0,400}["']0\.0\.0\.0["'])/,
     detail: "Binding a local tool or desktop companion API to 0.0.0.0 exposes it to the LAN instead of loopback only.",
     remediation: "Bind local desktop/CLI services strictly to 127.0.0.1 with an ephemeral port and per-session authentication header.",
   },
@@ -359,7 +395,7 @@ export const SOURCE_RULES = [
     owasp: "A05:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".cs", ".rs"],
     mode: "line",
-    regex: /(?:openDevTools\s*\(|--remote-debugging-port\s*=?\s*\d+|webContents\.openDevTools|devTools\s*:\s*true)/,
+    regex: /(?:openDevTools\s*\(|--remote-debugging-port(?:\s*=\s*|\s+)\d+|webContents\.openDevTools|devTools\s*:\s*true)/,
     detail: "Exposed DevTools/CDP endpoints allow local processes to attach, inspect runtime state, and capture session credentials.",
     remediation: "Disable DevTools and strip inherited Chromium/WebView2 remote-debugging environment arguments in packaged production builds.",
   },
@@ -372,7 +408,7 @@ export const SOURCE_RULES = [
     owasp: "A01:2021",
     extensions: [".py"],
     mode: "line",
-    regex: /\b(?:tarfile|zipfile)\b[^\n]*\.extractall\(/,
+    regex: /\b(?:tarfile|zipfile)\b[^\n]{0,400}\.extractall\(/,
     detail: "Calling extractall() without validating resolved destination paths can allow Zip Slip directory traversal.",
     remediation: "Validate every archive member path resolves inside the target root (or pass filter='data' on Python 3.12+ tarfile) before extracting.",
   },
@@ -385,7 +421,7 @@ export const SOURCE_RULES = [
     owasp: "A05:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
     mode: "line",
-    regex: /(?:JSONResponse\([^)]*traceback\.format_exc|res\.(?:send|json)\([^)]*(?:err|error)\.stack\b)/,
+    regex: /(?:JSONResponse\([^)]{0,400}traceback\.format_exc|res\.(?:send|json)\([^)]{0,200}(?:err|error)\.stack\b)/,
     detail: "Returning raw stack traces to API callers leaks internal file paths, framework versions, and code structure.",
     remediation: "Write full stack traces only to local server logs and return a generic error identifier or concise user-safe message.",
   },
@@ -398,18 +434,66 @@ export const SOURCE_RULES = [
     owasp: "A05:2021",
     extensions: [".py", ".js", ".ts", ".json", ".yml", ".yaml", ".toml", ".ps1", ".sh", ".cmd", ".bat", ".spec"],
     mode: "line",
-    regex: new RegExp(P("(?:[A-Za-z]:(?:\\\\\\\\|\\\\|/)User", "s(?:\\\\\\\\|\\\\|/)|/User", "s/|/home/)[A-Za-z0-9._-]{2,}"), "g"),
+    regex: new RegExp(P("(?<![\\w/:.\\\\-])(?:[A-Za-z]:(?:\\\\\\\\|\\\\|/)User", "s(?:\\\\\\\\|\\\\|/)|/User", "s/|/home/)(?!(?:user|username|users|foo|bar|baz|me|you|john|jane|johndoe|janedoe|runner|name|someone|example|admin|test|shared|public|default)(?:[\\\\/\"'`\\s]|$))[A-Za-z0-9._-]{2,}"), "g"),
     detail: "Personal user paths leak operator usernames and break reproducible builds across machines.",
     remediation: "Resolve paths dynamically from environment variables, OS user directories, or project-relative roots.",
   },
 ];
 
 function findFirstLine(content, rx) {
-  const lines = content.split(/\r?\n/);
+  const lines = content.split(/\r\n|\r|\n/);
   for (let i = 0; i < lines.length; i += 1) {
     if (rx.test(lines[i])) {
       return i + 1;
     }
   }
   return 1;
+}
+
+/**
+ * True when a line is a whole-line comment in common source languages (#, //, /*, *, <!--).
+ */
+export function isCommentLine(lineText) {
+  return /^\s*(?:#(?!!)|\/\/|\/\*|\*(?!\*?\s*[=(])|<!--)/.test(lineText);
+}
+
+function collectLineHits(content, predicate, detail) {
+  const hits = [];
+  const lines = content.split(/\r\n|\r|\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!isCommentLine(lines[i]) && predicate(lines[i])) {
+      hits.push({ line: i + 1, detail });
+    }
+  }
+  return hits;
+}
+
+function tomlSection(content, name) {
+  const lines = content.split(/\r\n|\r|\n/);
+  const header = new RegExp(`^\\s*\\[\\s*${name.replace(/\./g, "\\.")}\\s*\\]\\s*(?:#.*)?$`);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (header.test(lines[i])) {
+      const body = [];
+      for (let j = i + 1; j < lines.length && !/^\s*\[/.test(lines[j]); j += 1) {
+        body.push(lines[j]);
+      }
+      return { line: i + 1, body: body.join("\n") };
+    }
+  }
+  return null;
+}
+
+function isCargoWorkspaceMember(relPosix, ctx) {
+  const parts = relPosix.split("/");
+  for (let depth = parts.length - 2; depth >= 0; depth -= 1) {
+    const candidate = [...parts.slice(0, depth), "Cargo.toml"].join("/");
+    const match = ctx.fileList.find((rel) => rel.toLowerCase() === candidate.toLowerCase());
+    if (match && match !== relPosix) {
+      const text = ctx.readText(match);
+      if (text && /^\s*\[workspace\]/m.test(text)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

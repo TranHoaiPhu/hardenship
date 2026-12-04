@@ -17,29 +17,78 @@ export function toPosixPath(relPath) {
 }
 
 /**
- * Load simple glob/prefix patterns from `.hardenshipignore` if present.
+ * Load gitignore-style glob patterns from `.hardenshipignore` if present.
+ * Negation (`!pattern`) is not supported and such lines are skipped.
  */
 export function loadIgnorePatterns(rootDir) {
   const ignoreFile = path.join(rootDir, ".hardenshipignore");
-  if (!fs.existsSync(ignoreFile)) {
+  let raw;
+  try {
+    raw = fs.readFileSync(ignoreFile, "utf8");
+  } catch {
     return [];
   }
-  const raw = fs.readFileSync(ignoreFile, "utf8");
   return raw
+    .replace(/^\uFEFF/, "")
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"));
+    .filter((line) => line && !line.startsWith("#") && !line.startsWith("!"));
 }
 
-function globToRegExp(pattern) {
-  const normalized = pattern.replace(/\\/g, "/").replace(/\/+$/, "");
-  const escaped = normalized
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*/g, "__GLOBSTAR__")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\?/g, "[^/]")
-    .replace(/__GLOBSTAR__/g, ".*");
-  return new RegExp(`^(?:${escaped})(?:/.*)?$`, "i");
+function escapeGlobSegment(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "*") {
+      while (text[i + 1] === "*") {
+        i += 1;
+      }
+      out += "[^/]*";
+    } else if (ch === "?") {
+      out += "[^/]";
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      out += `\\${ch}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/**
+ * Convert a gitignore-style glob to a RegExp. Patterns without an inner slash match at any
+ * depth (`*.min.js`), a leading slash anchors to the root, and `**` matches zero or more directories.
+ */
+export function globToRegExp(pattern) {
+  let normalized = pattern.replace(/\\/g, "/").replace(/\/+$/, "");
+  const anchored = normalized.replace(/^\/+/, "") !== normalized || normalized.includes("/");
+  normalized = normalized.replace(/^\/+/, "");
+  if (!normalized) {
+    return /^$/;
+  }
+
+  const segments = normalized.split("/").filter((segment, idx, all) => segment !== "**" || all[idx - 1] !== "**");
+  let body = "";
+  segments.forEach((segment, idx) => {
+    const isLast = idx === segments.length - 1;
+    if (segment === "**") {
+      if (!isLast) {
+        body += "(?:[^/]+/)*";
+      } else if (body.endsWith("/")) {
+        body = body.slice(0, -1);
+      } else {
+        body += ".*";
+      }
+      return;
+    }
+    body += escapeGlobSegment(segment);
+    if (!isLast) {
+      body += "/";
+    }
+  });
+
+  const prefix = anchored ? "" : "(?:[^/]+/)*";
+  return new RegExp(`^${prefix}${body}(?:/.*)?$`, "i");
 }
 
 export function createIgnoreMatcher(patterns) {
@@ -82,7 +131,7 @@ export function walkFiles(rootDir, options = {}) {
       return;
     }
 
-    entries.sort((a, b) => a.name.localeCompare(b.name));
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
     for (const entry of entries) {
       if (entry.isSymbolicLink()) {
@@ -114,13 +163,29 @@ export function walkFiles(rootDir, options = {}) {
 }
 
 /**
+ * Decode UTF-16-LE text at both byte alignments so wide strings stored at odd offsets
+ * (binary blobs, resource sections, concatenated archives) are not missed.
+ */
+export function decodeUtf16Variants(buffer) {
+  const variants = [];
+  for (const start of [0, 1]) {
+    const usable = buffer.length - start;
+    const evenLen = usable - (usable % 2);
+    if (evenLen >= 4) {
+      variants.push(buffer.subarray(start, start + evenLen).toString("utf16le"));
+    }
+  }
+  return variants;
+}
+
+/**
  * Stream a file in overlapping chunks and invoke `onChunk(text, encoding, byteOffset)`
  * for both UTF-8 and UTF-16-LE representations so large files are scanned without silent skips.
  */
 export function scanFileChunksDualEncoding(filePath, onChunk, options = {}) {
   const maxBytes = options.maxBytes ?? MAX_DIST_SCAN_FILE_BYTES;
-  const chunkSize = options.chunkSize ?? CHUNK_SCAN_BYTES;
-  const overlap = options.overlap ?? CHUNK_OVERLAP_BYTES;
+  const chunkSize = Math.max(2048, options.chunkSize ?? CHUNK_SCAN_BYTES);
+  const overlap = Math.min(Math.max(0, options.overlap ?? CHUNK_OVERLAP_BYTES), Math.floor(chunkSize / 2));
 
   let stat;
   try {
@@ -136,9 +201,14 @@ export function scanFileChunksDualEncoding(filePath, onChunk, options = {}) {
     return { scanned: false, reason: "exceeds_limit", size: stat.size };
   }
 
-  const fd = fs.openSync(filePath, "r");
+  let fd;
   try {
-    const step = Math.max(1024, chunkSize - overlap);
+    fd = fs.openSync(filePath, "r");
+  } catch {
+    return { scanned: false, reason: "unreadable", size: stat.size };
+  }
+  try {
+    const step = chunkSize - overlap;
     let offset = 0;
     const buffer = Buffer.allocUnsafe(Math.min(chunkSize, stat.size));
 
@@ -149,18 +219,20 @@ export function scanFileChunksDualEncoding(filePath, onChunk, options = {}) {
         break;
       }
       const slice = buffer.subarray(0, bytesRead);
-      const stopUtf8 = onChunk(slice.toString("utf8"), "utf-8", offset);
-      if (stopUtf8 === true) {
+      if (onChunk(slice.toString("utf8"), "utf-8", offset) === true) {
         break;
       }
-      // Scan UTF-16-LE only when NUL bytes are present, avoiding pointless double work on ASCII files.
+      // UTF-16-LE ASCII text always contains NUL bytes; skip the extra decode otherwise.
       if (slice.includes(0)) {
-        const evenLen = bytesRead - (bytesRead % 2);
-        if (evenLen >= 4) {
-          const stopU16 = onChunk(slice.subarray(0, evenLen).toString("utf16le"), "utf-16-le", offset);
-          if (stopU16 === true) {
+        let stop = false;
+        for (const text of decodeUtf16Variants(slice)) {
+          if (onChunk(text, "utf-16-le", offset) === true) {
+            stop = true;
             break;
           }
+        }
+        if (stop) {
+          break;
         }
       }
       if (offset + bytesRead >= stat.size) {

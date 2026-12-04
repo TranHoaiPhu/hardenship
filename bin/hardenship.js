@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { TOOL_VERSION } from "../src/constants.js";
 import { scanSource, exceedsThreshold } from "../src/scanner/source-scan.js";
 import { mapSecuritySurface } from "../src/scanner/surface-map.js";
@@ -47,6 +48,7 @@ Common options:
   --product-package <name>               Python product package name for dist bytecode check (repeatable)
   --dist <dir>                           Include dist audit when generating a hardening plan
   --skip-integrity-check                 Skip DIST-008/DIST-009 checksum manifest checks on dist
+  --include-tests                        Apply all rules to test/example/docs trees (default: secrets only)
   --agent <name>                         Harness target for install (repeatable; or "all")
   --scope <project|user>                 Install destination scope (default: project)
   --dry-run                              Preview skill installation paths without writing files
@@ -55,7 +57,34 @@ Common options:
   -h, --help                             Show help
 `;
 
-function parseArgs(argv) {
+const FAIL_ON_LEVELS = ["critical", "high", "medium", "low", "none"];
+
+const COMMAND_FORMATS = {
+  map: ["text", "json"],
+  scan: ["text", "json", "markdown", "md", "sarif"],
+  dist: ["text", "json", "markdown", "md", "sarif"],
+  "threat-model": ["text", "markdown", "md", "json"],
+  plan: ["text", "markdown", "md", "json"],
+  install: ["text", "json"],
+  rules: ["text", "json"],
+  doctor: ["text", "json"],
+};
+
+const VALUE_FLAGS = new Map([
+  ["--format", "format"],
+  ["-o", "out"],
+  ["--out", "out"],
+  ["--fail-on", "failOn"],
+  ["--ignore", "ignore"],
+  ["--product-package", "productPackages"],
+  ["--dist", "dist"],
+  ["--agent", "agents"],
+  ["--scope", "scope"],
+]);
+
+const LOWERCASE_FLAGS = new Set(["format", "failOn", "agents", "scope"]);
+
+export function parseArgs(argv) {
   const positionals = [];
   const flags = {
     format: "text",
@@ -65,6 +94,7 @@ function parseArgs(argv) {
     productPackages: [],
     dist: "",
     skipIntegrityCheck: false,
+    includeTests: false,
     agents: [],
     scope: "project",
     dryRun: false,
@@ -73,42 +103,71 @@ function parseArgs(argv) {
     version: false,
   };
 
+  let formatSet = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
+    if (arg === "--") {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
+    const eq = arg.startsWith("--") ? arg.indexOf("=") : -1;
+    const name = eq > 0 ? arg.slice(0, eq) : arg;
+
+    if (VALUE_FLAGS.has(name)) {
+      let value;
+      if (eq > 0) {
+        value = arg.slice(eq + 1);
+      } else if (i + 1 < argv.length && !argv[i + 1].startsWith("-")) {
+        value = argv[++i];
+      }
+      if (value === undefined || value === "") {
+        throw new Error(`Option ${name} requires a value.`);
+      }
+      const key = VALUE_FLAGS.get(name);
+      const normalized = LOWERCASE_FLAGS.has(key) ? value.toLowerCase() : value;
+      if (Array.isArray(flags[key])) {
+        flags[key].push(normalized);
+      } else {
+        flags[key] = normalized;
+      }
+      if (key === "format") {
+        formatSet = true;
+      }
+      continue;
+    }
+    if (eq > 0) {
+      throw new Error(`Option ${name} does not take a value.`);
+    }
+
     if (arg === "-h" || arg === "--help") {
       flags.help = true;
     } else if (arg === "-v" || arg === "--version") {
       flags.version = true;
-    } else if (arg === "--format" && argv[i + 1]) {
-      flags.format = argv[++i].toLowerCase();
-    } else if ((arg === "-o" || arg === "--out") && argv[i + 1]) {
-      flags.out = argv[++i];
-    } else if (arg === "--fail-on" && argv[i + 1]) {
-      flags.failOn = argv[++i].toLowerCase();
-    } else if (arg === "--ignore" && argv[i + 1]) {
-      flags.ignore.push(argv[++i]);
-    } else if (arg === "--product-package" && argv[i + 1]) {
-      flags.productPackages.push(argv[++i]);
-    } else if (arg === "--dist" && argv[i + 1]) {
-      flags.dist = argv[++i];
     } else if (arg === "--skip-integrity-check") {
       flags.skipIntegrityCheck = true;
-    } else if (arg === "--agent" && argv[i + 1]) {
-      flags.agents.push(argv[++i].toLowerCase());
-    } else if (arg === "--scope" && argv[i + 1]) {
-      flags.scope = argv[++i].toLowerCase();
+    } else if (arg === "--include-tests") {
+      flags.includeTests = true;
     } else if (arg === "--dry-run") {
       flags.dryRun = true;
     } else if (arg === "--list") {
       flags.list = true;
-    } else if (arg.startsWith("-")) {
+    } else if (arg.startsWith("-") && arg !== "-") {
       throw new Error(`Unknown option: ${arg}`);
     } else {
       positionals.push(arg);
     }
   }
 
-  return { command: positionals[0] || "", args: positionals.slice(1), flags };
+  const command = positionals[0] || "";
+  if (!FAIL_ON_LEVELS.includes(flags.failOn)) {
+    throw new Error(`Invalid --fail-on "${flags.failOn}". Use one of: ${FAIL_ON_LEVELS.join(", ")}.`);
+  }
+  const allowedFormats = COMMAND_FORMATS[command];
+  if (formatSet && allowedFormats && !allowedFormats.includes(flags.format)) {
+    throw new Error(`Invalid --format "${flags.format}" for "${command}". Use one of: ${allowedFormats.join(", ")}.`);
+  }
+
+  return { command, args: positionals.slice(1), flags };
 }
 
 function writeOutput(text, outPath) {
@@ -131,7 +190,6 @@ function renderReport(report, format) {
       return formatReportMarkdown(report);
     case "sarif":
       return formatSarif(report);
-    case "text":
     default:
       return formatReportTerminal(report);
   }
@@ -224,7 +282,7 @@ export function main(argv = process.argv.slice(2)) {
 
     if (command === "scan") {
       const target = args[0] || ".";
-      const report = scanSource(target, { ignore: flags.ignore });
+      const report = scanSource(target, { ignore: flags.ignore, includeTests: flags.includeTests });
       writeOutput(renderReport(report, flags.format), flags.out);
       return exceedsThreshold(report.findings, flags.failOn) ? 1 : 0;
     }
@@ -233,6 +291,7 @@ export function main(argv = process.argv.slice(2)) {
       const target = args[0] || ".";
       const model = buildThreatModel(target, {
         ignore: flags.ignore,
+        includeTests: flags.includeTests,
         distDir: flags.dist || undefined,
         productPackages: flags.productPackages,
       });
@@ -258,6 +317,7 @@ export function main(argv = process.argv.slice(2)) {
       const target = args[0] || ".";
       const plan = buildHardeningPlan(target, {
         ignore: flags.ignore,
+        includeTests: flags.includeTests,
         distDir: flags.dist || undefined,
         productPackages: flags.productPackages,
       });
@@ -306,8 +366,33 @@ export function main(argv = process.argv.slice(2)) {
   }
 }
 
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
-const selfPath = path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
-if (invokedPath === selfPath) {
+function canonicalPath(filePath) {
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
+}
+
+// npm installs bins as symlinks (POSIX) or shims (Windows), and paths may contain spaces or
+// percent-encoded characters, so compare canonical filesystem paths, not URL pathnames.
+export function isMainModule(argv1, moduleUrl = import.meta.url) {
+  if (!argv1) {
+    return false;
+  }
+  const selfPath = canonicalPath(fileURLToPath(moduleUrl));
+  const invoked = canonicalPath(path.resolve(argv1));
+  if (process.platform === "win32") {
+    return invoked.toLowerCase() === selfPath.toLowerCase();
+  }
+  return invoked === selfPath;
+}
+
+if (isMainModule(process.argv[1])) {
+  process.stdout.on("error", (err) => {
+    if (err.code !== "EPIPE") {
+      throw err;
+    }
+  });
   process.exitCode = main();
 }
