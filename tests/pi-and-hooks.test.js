@@ -105,3 +105,11 @@ test("Antigravity SessionStart hook stays quiet on unrelated repos and injects s
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Cursor SessionStart hook prints additional_context JSON", () => {
+  const hookPath = path.join(PACKAGE_ROOT, "hooks", "session-context.js");
+  const out = execFileSync(process.execPath, [hookPath, "--cursor"], { encoding: "utf8" });
+  const parsed = JSON.parse(out);
+  assert.deepEqual(Object.keys(parsed), ["additional_context"]);
+  assert.ok(parsed.additional_context.includes("hardenship-audit"));
+});

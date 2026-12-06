@@ -218,6 +218,29 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  const cursorHooksPath = path.join(root, "hooks", "hooks-cursor.json");
+  if (fs.existsSync(cursorHooksPath)) {
+    try {
+      const ch = JSON.parse(fs.readFileSync(cursorHooksPath, "utf8"));
+      if (!ch || typeof ch.hooks !== "object" || !Array.isArray(ch.hooks.sessionStart)) {
+        errors.push("hooks/hooks-cursor.json: missing hooks.sessionStart array");
+      } else {
+        for (const entry of ch.hooks.sessionStart) {
+          if (typeof entry?.command === "string") {
+            for (const ref of entry.command.matchAll(/\.\/([^\s"']+)/g)) {
+              if (!fs.existsSync(path.join(root, ref[1]))) {
+                errors.push(`hooks/hooks-cursor.json: command references missing file (${ref[1]})`);
+              }
+            }
+          }
+        }
+        checks.push("hooks:hooks/hooks-cursor.json");
+      }
+    } catch (err) {
+      errors.push(`hooks/hooks-cursor.json: invalid JSON (${err.message})`);
+    }
+  }
+
   const skillsDir = path.join(root, "skills");
   if (!fs.existsSync(skillsDir)) {
     errors.push("Missing skills/ directory");

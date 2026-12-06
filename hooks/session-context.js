@@ -96,9 +96,13 @@ function findWorkspaceMarkers(workspaceDir) {
   return found;
 }
 
+const isCursorFlag = process.argv.includes("--cursor");
 const isAntigravity =
-  Boolean(process.env.PLUGIN_ROOT) && !process.env.CLAUDE_PLUGIN_ROOT && !process.env.CURSOR_PLUGIN_ROOT;
-const isCursorOnly = Boolean(process.env.CURSOR_PLUGIN_ROOT) && !process.env.CLAUDE_PLUGIN_ROOT;
+  !isCursorFlag &&
+  Boolean(process.env.PLUGIN_ROOT) &&
+  !process.env.CLAUDE_PLUGIN_ROOT &&
+  !process.env.CURSOR_PLUGIN_ROOT;
+const isCursorOnly = isCursorFlag || (Boolean(process.env.CURSOR_PLUGIN_ROOT) && !process.env.CLAUDE_PLUGIN_ROOT);
 
 if (isAntigravity) {
   const stdinPayload = await readStdinJsonSafe();
