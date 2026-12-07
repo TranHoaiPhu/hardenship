@@ -13,6 +13,7 @@
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=ea580c" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/hardenship#provenance"><img src="https://img.shields.io/badge/npm-provenance-ea580c?logo=npm" alt="npm provenance" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/dm/hardenship?color=ea580c" alt="npm monthly downloads" /></a>
+  <a href="https://github.com/TranHoaiPhu/hardenship"><img src="https://img.shields.io/github/stars/TranHoaiPhu/hardenship?style=social" alt="Star HardenShip on GitHub" /></a>
   <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&amp;logoColor=white" alt="Sponsor on GitHub" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ea580c" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-ea580c" alt="Node.js >= 20" />
@@ -275,7 +276,12 @@ npm run check      # Run all checks in sequence
 
 ## Support
 
-If `hardenship` caught a leak or tightened a release pipeline for your team, consider starring the repository, opening ideas in [GitHub Discussions](https://github.com/TranHoaiPhu/hardenship/discussions), or supporting ongoing maintenance via [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
+If `hardenship` caught a leak or tightened a release pipeline for your team, consider giving it a star on [GitHub](https://github.com/TranHoaiPhu/hardenship) so other engineers can discover it, opening ideas in [GitHub Discussions](https://github.com/TranHoaiPhu/hardenship/discussions), or supporting ongoing maintenance via [GitHub Sponsors](https://github.com/sponsors/TranHoaiPhu).
+
+<p>
+  <a href="https://github.com/TranHoaiPhu/hardenship"><img src="https://img.shields.io/badge/Star_on_GitHub-TranHoaiPhu%2Fhardenship-ea580c?style=for-the-badge&logo=github&logoColor=white" alt="Star HardenShip on GitHub" /></a>
+  <a href="https://github.com/sponsors/TranHoaiPhu"><img src="https://img.shields.io/badge/Sponsor-GitHub_Sponsors-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" /></a>
+</p>
 
 ## License
 
