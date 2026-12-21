@@ -27,3 +27,4 @@ export {
   listBundledSkills,
 } from "./installer/harnesses.js";
 export { validatePluginRepository } from "./validator/plugin-check.js";
+export { MCP_TOOLS, handleMcpRequest, startMcpServer } from "./mcp/server.js";

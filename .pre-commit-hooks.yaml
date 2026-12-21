@@ -1,0 +1,16 @@
+- id: hardenship-scan
+  name: HardenShip source security scan
+  description: Scan source code for trust-boundary flaws, UTF-8/UTF-16-LE secret leaks (redacted), and packaging gaps.
+  language: node
+  entry: hardenship scan . --fail-on high
+  pass_filenames: false
+  always_run: true
+
+- id: hardenship-dist
+  name: HardenShip release dist gate
+  description: Audit built dist/ output for leaked sourcemaps, bytecode, debug symbols, backups, and secrets.
+  language: node
+  entry: hardenship dist ./dist --fail-on high
+  pass_filenames: false
+  always_run: true
+  stages: [manual]

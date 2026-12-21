@@ -317,6 +317,48 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  const serverJsonPath = path.join(root, "server.json");
+  if (fs.existsSync(serverJsonPath)) {
+    try {
+      const srv = JSON.parse(fs.readFileSync(serverJsonPath, "utf8"));
+      if (pkg.mcpName && srv.name !== pkg.mcpName) {
+        errors.push(`server.json: name "${srv.name}" does not match package.json mcpName "${pkg.mcpName}"`);
+      }
+      if (srv.version !== expectedVersion) {
+        errors.push(`server.json: version "${srv.version}" does not match package.json "${expectedVersion}"`);
+      }
+      if (!Array.isArray(srv.packages) || srv.packages.length === 0 || srv.packages[0]?.version !== expectedVersion) {
+        errors.push(`server.json: packages[0].version must match package.json "${expectedVersion}"`);
+      }
+      checks.push("mcp:server.json");
+    } catch (err) {
+      errors.push(`server.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  for (const rel of [".mcp.json", "mcp.json", "mcp_config.json"]) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) {
+      continue;
+    }
+    try {
+      const cfg = JSON.parse(fs.readFileSync(full, "utf8"));
+      if (!cfg?.mcpServers?.[expectedName]) {
+        errors.push(`${rel}: missing mcpServers.${expectedName} entry`);
+      } else {
+        checks.push(`mcp:${rel}`);
+      }
+    } catch (err) {
+      errors.push(`${rel}: invalid JSON (${err.message})`);
+    }
+  }
+
+  for (const rel of ["action.yml", ".pre-commit-hooks.yaml"]) {
+    if (fs.existsSync(path.join(root, rel))) {
+      checks.push(`dist:${rel}`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     name: expectedName,

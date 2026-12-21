@@ -2,6 +2,20 @@
 
 All notable changes to HardenShip are documented in this file.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- Zero-dependency line-delimited JSON-RPC 2.0 stdio MCP server (`hardenship --mcp` / `hardenship mcp`) exposing 5 read-only tools: `hardenship_map`, `hardenship_scan`, `hardenship_dist`, `hardenship_threat_model`, and `hardenship_plan`, with secret redaction preserved across all formats.
+- Multi-platform MCP manifests: `.mcp.json`, `mcp.json`, `mcp_config.json`, `server.json` (Official MCP Registry schema `2025-12-11`), `glama.json`, and `smithery.yaml`; wired into `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, and `gemini-extension.json`.
+- Composite GitHub Action (`action.yml`) supporting `mode: scan | dist | both`, optional Python `--product-package` checks, and optional SARIF 2.1.0 upload to GitHub Code Scanning.
+- `pre-commit` hook definitions (`.pre-commit-hooks.yaml`) for `hardenship-scan` and `hardenship-dist`.
+- Non-root Alpine container image (`Dockerfile`, `.dockerignore`) and automated GHCR + Official MCP Registry publishing jobs in `.github/workflows/release.yml`.
+- Root `hooks.json` for Antigravity, cross-harness `SessionStart` hook handling (`--cursor`), and complete `.cursor-plugin/plugin.json` metadata.
+
+### Changed
+- `hardenship doctor` validates `server.json`, `.mcp.json`, `mcp.json`, and `mcp_config.json`.
+- Tightened standing principles in `rules/AGENTS.md` to enforce skill-first workflows and tool-grounded reporting.
+
 ## [1.0.1] - 2026-12-04
 
 ### Fixed

@@ -36,8 +36,9 @@ test("installer copies all bundled skills cleanly into target harness directorie
 });
 
 test("CLI commands execute cleanly end-to-end", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8"));
   const versionOut = execFileSync(process.execPath, [CLI, "--version"], { encoding: "utf8" }).trim();
-  assert.equal(versionOut, "1.0.1");
+  assert.equal(versionOut, pkg.version);
 
   const doctorOut = execFileSync(process.execPath, [CLI, "doctor", PACKAGE_ROOT], { encoding: "utf8" });
   assert.ok(doctorOut.includes("Status: PASS"));

@@ -2,7 +2,7 @@
   "name": "hardenship",
   "displayName": "HardenShip",
   "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": {
     "name": "Tran Hoai Phu",
     "url": "https://github.com/TranHoaiPhu"
@@ -23,5 +23,6 @@
   "skills": "./skills/",
   "agents": "./agents/",
   "commands": "./commands/",
-  "hooks": "./hooks/hooks-cursor.json"
+  "hooks": "./hooks/hooks-cursor.json",
+  "mcpServers": "./mcp.json"
 }

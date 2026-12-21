@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "hardenship": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "hardenship",
+        "--mcp"
+      ]
+    }
+  }
+}

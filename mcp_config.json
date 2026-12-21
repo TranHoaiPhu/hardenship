@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "hardenship": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "hardenship",
+        "--mcp"
+      ]
+    }
+  }
+}

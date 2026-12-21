@@ -1,6 +1,7 @@
 {
   "name": "hardenship",
-  "version": "1.0.1",
+  "version": "1.1.0",
+  "mcpName": "io.github.TranHoaiPhu/hardenship",
   "description": "Defensive source-code security scanner, release-artifact hygiene gate, and layered software hardening plugin for coding agents.",
   "type": "module",
   "main": "./src/index.js",
@@ -11,6 +12,7 @@
     "./dist-audit": "./src/scanner/dist-audit.js",
     "./planner": "./src/planner/hardening-plan.js",
     "./threat-model": "./src/planner/threat-model.js",
+    "./mcp": "./src/mcp/server.js",
     "./pi": "./extensions/pi-hardenship.js"
   },
   "bin": {
@@ -26,6 +28,13 @@
     "rules/",
     "hooks/",
     "hooks.json",
+    ".mcp.json",
+    "mcp.json",
+    "mcp_config.json",
+    "server.json",
+    "glama.json",
+    "smithery.yaml",
+    ".pre-commit-hooks.yaml",
     "assets/",
     "docs/",
     "plugin.json",
@@ -78,7 +87,11 @@
     "gemini-cli",
     "antigravity",
     "opencode",
-    "github-copilot"
+    "github-copilot",
+    "mcp-server",
+    "mcp",
+    "github-action",
+    "pre-commit"
   ],
   "author": {
     "name": "Tran Hoai Phu",

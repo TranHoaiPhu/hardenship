@@ -1,0 +1,10 @@
+.git
+.github
+tests
+benchmarks
+docs
+assets
+node_modules
+*.sarif
+*.tgz
+*.log

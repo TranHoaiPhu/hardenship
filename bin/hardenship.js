@@ -25,6 +25,7 @@ import {
   installSkills,
 } from "../src/installer/harnesses.js";
 import { validatePluginRepository } from "../src/validator/plugin-check.js";
+import { startMcpServer } from "../src/mcp/server.js";
 
 const HELP_TEXT = `hardenship v${TOOL_VERSION}
 Defensive source-code security scanner, release-artifact gate, and layered hardening planner.
@@ -38,6 +39,7 @@ Usage:
   hardenship install [options]           Install agent skills into supported coding-agent harnesses
   hardenship rules [--format json]       List all built-in static rules and CWE mappings
   hardenship doctor [dir]                Validate multi-harness plugin manifests and skills
+  hardenship mcp                         Run as a line-delimited JSON-RPC 2.0 stdio MCP server
 
 Common options:
   --format <text|json|markdown|sarif>    Output format (default: text)
@@ -53,6 +55,7 @@ Common options:
   --scope <project|user>                 Install destination scope (default: project)
   --dry-run                              Preview skill installation paths without writing files
   --list                                 List supported harnesses and native install commands
+  --mcp                                  Run as a stdio MCP server
   -v, --version                          Show version
   -h, --help                             Show help
 `;
@@ -68,6 +71,7 @@ const COMMAND_FORMATS = {
   install: ["text", "json"],
   rules: ["text", "json"],
   doctor: ["text", "json"],
+  mcp: ["text", "json"],
 };
 
 const VALUE_FLAGS = new Map([
@@ -99,6 +103,7 @@ export function parseArgs(argv) {
     scope: "project",
     dryRun: false,
     list: false,
+    mcp: false,
     help: false,
     version: false,
   };
@@ -151,6 +156,8 @@ export function parseArgs(argv) {
       flags.dryRun = true;
     } else if (arg === "--list") {
       flags.list = true;
+    } else if (arg === "--mcp") {
+      flags.mcp = true;
     } else if (arg.startsWith("-") && arg !== "-") {
       throw new Error(`Unknown option: ${arg}`);
     } else {
@@ -265,6 +272,10 @@ export function main(argv = process.argv.slice(2)) {
 
     if (flags.version) {
       process.stdout.write(`${TOOL_VERSION}\n`);
+      return 0;
+    }
+    if (flags.mcp || command === "mcp") {
+      startMcpServer();
       return 0;
     }
     if (flags.help || !command) {

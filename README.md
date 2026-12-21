@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="#install">Install</a> &ensp;&middot;&ensp;
+  <a href="#ci-pre-commit--mcp">CI / Hooks / MCP</a> &ensp;&middot;&ensp;
   <a href="#how-it-works">Workflow</a> &ensp;&middot;&ensp;
   <a href="#cli-quickstart">CLI Quickstart</a> &ensp;&middot;&ensp;
   <a href="#5-layer-hardening-model">5-Layer Model</a> &ensp;&middot;&ensp;
@@ -126,6 +127,16 @@ npx hardenship install --agent claude --agent cursor --scope project
 npx hardenship install --list
 ```
 
+### Homebrew & Docker
+
+```bash
+# macOS / Linux via Homebrew
+brew install TranHoaiPhu/tap/hardenship
+
+# Container image (no local Node.js required)
+docker run --rm -v "$PWD:/workspace" ghcr.io/tranhoaiphu/hardenship scan /workspace --fail-on high
+```
+
 See [docs/harnesses.md](docs/harnesses.md) for the complete support matrix and verification details.
 
 ---
@@ -160,7 +171,7 @@ npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
 ### Example Output
 
 ```text
-HardenShip Source Security Scan v1.0.0
+HardenShip Source Security Scan v1.1.0
 Target: /workspace/my-desktop-app
 Detected stacks: fastapi, python, pyinstaller, vite
 Scanned 84 file(s) in 38ms
@@ -208,7 +219,9 @@ HardenShip organizes recommendations from strongest security boundary to automat
 
 ---
 
-## GitHub Actions CI Integration
+## CI, Pre-Commit & MCP
+
+### GitHub Action
 
 ```yaml
 name: HardenShip Security Gate
@@ -222,18 +235,45 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
 
-      - name: Run HardenShip source audit (SARIF)
-        run: npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
-
-      - name: Upload SARIF to GitHub Code Scanning
-        if: always()
-        uses: github/codeql-action/upload-sarif@v3
+      - uses: TranHoaiPhu/hardenship@v1
         with:
-          sarif_file: hardenship.sarif
+          mode: both
+          path: .
+          dist-path: ./dist
+          fail-on: high
+          upload-sarif: true
+```
+
+Use `mode: scan` when no release directory is built yet, or pass `product-package: myapp` to enforce zero uncompiled `.py`/`.pyc` files inside a Python AOT bundle. Leave `upload-sarif: false` (default) when running without `security-events: write`.
+
+### pre-commit Hook
+
+Add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/TranHoaiPhu/hardenship
+    rev: v1.1.0
+    hooks:
+      - id: hardenship-scan
+```
+
+To gate built artifacts on demand, add `- id: hardenship-dist` and run `pre-commit run hardenship-dist --hook-stage manual`.
+
+### Stdio MCP Server
+
+HardenShip exposes five read-only MCP tools (`hardenship_map`, `hardenship_scan`, `hardenship_dist`, `hardenship_threat_model`, `hardenship_plan`) over newline-delimited JSON-RPC 2.0 stdio with zero external dependencies:
+
+```json
+{
+  "mcpServers": {
+    "hardenship": {
+      "command": "npx",
+      "args": ["-y", "hardenship", "--mcp"]
+    }
+  }
+}
 ```
 
 ---

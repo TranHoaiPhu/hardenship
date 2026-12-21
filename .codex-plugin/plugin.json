@@ -1,6 +1,6 @@
 {
   "name": "hardenship",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Audit source code and release builds for secret leaks, exposed packaging artifacts, and weak trust boundaries, then generate a 5-layer hardening plan.",
   "author": {
     "name": "Tran Hoai Phu",
@@ -18,6 +18,7 @@
     "devsecops"
   ],
   "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "HardenShip",
     "shortDescription": "Source security audits, release artifact gates, and 5-layer software hardening plans",

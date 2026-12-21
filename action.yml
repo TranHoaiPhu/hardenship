@@ -1,0 +1,190 @@
+name: "HardenShip Security & Release Gate"
+description: "Zero-dependency SAST, UTF-8/UTF-16-LE secret scanner, and dist/ release-artifact gate with SARIF 2.1.0 output."
+author: "TranHoaiPhu"
+
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  mode:
+    description: "Execution mode: scan, dist, or both"
+    required: false
+    default: "scan"
+  path:
+    description: "Source directory to scan when mode is scan or both"
+    required: false
+    default: "."
+  dist-path:
+    description: "Built distribution directory to audit when mode is dist or both"
+    required: false
+    default: ""
+  product-package:
+    description: "Optional comma-separated Python product package name(s) for dist bytecode checks"
+    required: false
+    default: ""
+  fail-on:
+    description: "Severity threshold to fail CI: critical, high, medium, low, or none"
+    required: false
+    default: "high"
+  include-tests:
+    description: "Apply all source rules to test, fixture, example, and docs trees"
+    required: false
+    default: "false"
+  skip-integrity-check:
+    description: "Skip DIST-008/DIST-009 integrity manifest and signature checks on dist"
+    required: false
+    default: "false"
+  sarif-file:
+    description: "Output SARIF 2.1.0 file path (leave empty to emit terminal text)"
+    required: false
+    default: "hardenship.sarif"
+  upload-sarif:
+    description: "Upload generated SARIF report(s) to GitHub Code Scanning (requires security-events: write)"
+    required: false
+    default: "false"
+  node-version:
+    description: "Node.js version to set up"
+    required: false
+    default: "22"
+
+outputs:
+  sarif-file:
+    description: "Path to the primary generated SARIF file"
+    value: ${{ steps.hardenship.outputs.sarif-file }}
+  exit-code:
+    description: "Exit code returned by HardenShip (0 pass, 1 findings, 2 usage/runtime error)"
+    value: ${{ steps.hardenship.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run HardenShip
+      id: hardenship
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_DIST_PATH: ${{ inputs.dist-path }}
+        INPUT_PRODUCT_PACKAGE: ${{ inputs.product-package }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_INCLUDE_TESTS: ${{ inputs.include-tests }}
+        INPUT_SKIP_INTEGRITY_CHECK: ${{ inputs.skip-integrity-check }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set +e
+        mode="$(echo "$INPUT_MODE" | tr '[:upper:]' '[:lower:]')"
+        if [[ "$mode" != "scan" && "$mode" != "dist" && "$mode" != "both" ]]; then
+          echo "Invalid mode '$INPUT_MODE'. Expected scan, dist, or both." >&2
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          echo "has-sarif=false" >> "$GITHUB_OUTPUT"
+          echo "has-dist-sarif=false" >> "$GITHUB_OUTPUT"
+          echo "sarif-file=" >> "$GITHUB_OUTPUT"
+          echo "dist-sarif-file=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        if [[ ( "$mode" == "dist" || "$mode" == "both" ) && -z "$INPUT_DIST_PATH" ]]; then
+          echo "dist-path is required when mode is '$mode'." >&2
+          echo "exit-code=2" >> "$GITHUB_OUTPUT"
+          echo "has-sarif=false" >> "$GITHUB_OUTPUT"
+          echo "has-dist-sarif=false" >> "$GITHUB_OUTPUT"
+          echo "sarif-file=" >> "$GITHUB_OUTPUT"
+          echo "dist-sarif-file=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        final_rc=0
+        primary_sarif=""
+        dist_sarif=""
+        has_sarif="false"
+        has_dist_sarif="false"
+
+        if [[ "$mode" == "scan" || "$mode" == "both" ]]; then
+          scan_args=(scan "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON")
+          if [[ "$INPUT_INCLUDE_TESTS" == "true" ]]; then
+            scan_args+=(--include-tests)
+          fi
+          if [[ -n "$INPUT_SARIF_FILE" ]]; then
+            scan_args+=(--format sarif -o "$INPUT_SARIF_FILE")
+            primary_sarif="$INPUT_SARIF_FILE"
+          fi
+          npx -y hardenship@1.1.0 "${scan_args[@]}"
+          rc=$?
+          if [[ $rc -gt $final_rc ]]; then
+            final_rc=$rc
+          fi
+          if [[ -n "$primary_sarif" && -f "$primary_sarif" ]]; then
+            has_sarif="true"
+          fi
+        fi
+
+        if [[ "$mode" == "dist" || "$mode" == "both" ]]; then
+          dist_args=(dist "$INPUT_DIST_PATH" --fail-on "$INPUT_FAIL_ON")
+          if [[ "$INPUT_SKIP_INTEGRITY_CHECK" == "true" ]]; then
+            dist_args+=(--skip-integrity-check)
+          fi
+          if [[ -n "$INPUT_PRODUCT_PACKAGE" ]]; then
+            IFS=',' read -ra PKGS <<< "$INPUT_PRODUCT_PACKAGE"
+            for pkg in "${PKGS[@]}"; do
+              trimmed="$(echo "$pkg" | xargs)"
+              if [[ -n "$trimmed" ]]; then
+                dist_args+=(--product-package "$trimmed")
+              fi
+            done
+          fi
+          if [[ -n "$INPUT_SARIF_FILE" ]]; then
+            if [[ "$mode" == "dist" ]]; then
+              target_sarif="$INPUT_SARIF_FILE"
+              primary_sarif="$target_sarif"
+            else
+              if [[ "$INPUT_SARIF_FILE" == *.sarif ]]; then
+                target_sarif="${INPUT_SARIF_FILE%.sarif}-dist.sarif"
+              else
+                target_sarif="${INPUT_SARIF_FILE}.dist.sarif"
+              fi
+              dist_sarif="$target_sarif"
+            fi
+            dist_args+=(--format sarif -o "$target_sarif")
+          fi
+          npx -y hardenship@1.1.0 "${dist_args[@]}"
+          rc=$?
+          if [[ $rc -gt $final_rc ]]; then
+            final_rc=$rc
+          fi
+          if [[ "$mode" == "dist" && -n "$primary_sarif" && -f "$primary_sarif" ]]; then
+            has_sarif="true"
+          elif [[ "$mode" == "both" && -n "$dist_sarif" && -f "$dist_sarif" ]]; then
+            has_dist_sarif="true"
+          fi
+        fi
+
+        echo "sarif-file=$primary_sarif" >> "$GITHUB_OUTPUT"
+        echo "dist-sarif-file=$dist_sarif" >> "$GITHUB_OUTPUT"
+        echo "has-sarif=$has_sarif" >> "$GITHUB_OUTPUT"
+        echo "has-dist-sarif=$has_dist_sarif" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$final_rc" >> "$GITHUB_OUTPUT"
+
+    - name: Upload primary SARIF to GitHub Code Scanning
+      if: inputs.upload-sarif == 'true' && steps.hardenship.outputs.has-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.hardenship.outputs.sarif-file }}
+        category: hardenship-${{ inputs.mode == 'dist' && 'dist' || 'scan' }}
+
+    - name: Upload dist SARIF to GitHub Code Scanning
+      if: inputs.upload-sarif == 'true' && steps.hardenship.outputs.has-dist-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.hardenship.outputs.dist-sarif-file }}
+        category: hardenship-dist
+
+    - name: Enforce HardenShip exit code
+      if: steps.hardenship.outputs.exit-code != '0'
+      shell: bash
+      run: exit "${{ steps.hardenship.outputs.exit-code }}"
