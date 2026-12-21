@@ -327,6 +327,9 @@ export function validatePluginRepository(rootDir) {
       if (srv.version !== expectedVersion) {
         errors.push(`server.json: version "${srv.version}" does not match package.json "${expectedVersion}"`);
       }
+      if (typeof srv.description === "string" && srv.description.length > 100) {
+        errors.push(`server.json: description is ${srv.description.length} chars (max 100 for MCP Registry)`);
+      }
       if (!Array.isArray(srv.packages) || srv.packages.length === 0 || srv.packages[0]?.version !== expectedVersion) {
         errors.push(`server.json: packages[0].version must match package.json "${expectedVersion}"`);
       }
