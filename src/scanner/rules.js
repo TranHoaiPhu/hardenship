@@ -235,6 +235,39 @@ export const SOURCE_RULES = [
     detail: "AES-ECB leaks plaintext block patterns and unsalted MD5/SHA-1 is broken for password or secret hashing.",
     remediation: "Use authenticated encryption (AES-GCM or ChaCha20-Poly1305) and memory-hard KDFs (Argon2id or scrypt/PBKDF2-HMAC-SHA256) for credentials.",
   },
+  {
+    id: "TB-011",
+    title: "Environment variable privilege or security override not gated off in production builds",
+    category: "trust-boundary",
+    severity: "high",
+    cwe: "CWE-807",
+    owasp: "A07:2021",
+    extensions: [".py", ".js", ".ts", ".mjs", ".cjs"],
+    mode: "file",
+    check(content) {
+      const overrideRe = new RegExp(
+        P("(?:os\\.environ\\.get|os\\.getenv|process\\.env\\[)\\s*\\(?\\s*[\"'][A-Z0-9_]*(?:DEV_NTIDS|ADMIN_NTIDS|SKIP_AUTH|DISABLE_AUTH|BYPASS_AUTH|ALLOW_DEBUGGER|JENKINS_NTID|NO_JENKINS|FAKE_USER|IMPERSONATE)[\"']"),
+        "i",
+      );
+      const frozenGateRe = /\b(?:frozen|is_frozen|IS_PROD|NODE_ENV|production)\b/i;
+      const lines = content.split(/\r\n|\r|\n/);
+      const hits = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (isCommentLine(lines[i]) || !overrideRe.test(lines[i])) {
+          continue;
+        }
+        const windowText = lines.slice(Math.max(0, i - 2), Math.min(lines.length, i + 2)).join("\n");
+        if (!frozenGateRe.test(windowText)) {
+          hits.push({
+            line: i + 1,
+            detail: "Security-sensitive environment override is read without gating it off in frozen/production builds.",
+          });
+        }
+      }
+      return hits;
+    },
+    remediation: "Guard developer/test environment overrides behind `not paths.frozen()` / `not getattr(sys, 'frozen', False)` (or `NODE_ENV !== 'production'`) so end users cannot spoof roles or disable controls.",
+  },
 
   // Packaging & Build Hardening (PKG)
   {
@@ -371,6 +404,90 @@ export const SOURCE_RULES = [
     detail: "Using `:latest` breaks build reproducibility and can pull unreviewed upstream changes into release images.",
     remediation: "Pin container base images to an explicit version tag and immutable SHA-256 digest (`image:tag@sha256:...`).",
   },
+  {
+    id: "PKG-008",
+    title: "Nuitka build invocation missing anti-reverse-engineering flags",
+    category: "packaging",
+    severity: "medium",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    extensions: [".py", ".sh", ".ps1", ".cmd", ".bat", ".yml", ".yaml"],
+    mode: "file",
+    check(content) {
+      const invokesNuitka = /(?:["']nuitka["']|\b-m\s+nuitka\b|\bnuitka\s+--)/i.test(content);
+      const buildsRelease = /--(?:mode=package|standalone|module|onefile)\b/i.test(content);
+      if (!invokesNuitka || !buildsRelease) {
+        return [];
+      }
+      const missing = [];
+      if (!/--no-pyi-file\b/.test(content)) {
+        missing.push("--no-pyi-file");
+      }
+      if (!/--python-flag=[^\s"']*no_docstrings/.test(content)) {
+        missing.push("--python-flag=no_docstrings");
+      }
+      if (!/--python-flag=[^\s"']*no_asserts/.test(content)) {
+        missing.push("--python-flag=no_asserts");
+      }
+      if (!/--lto=yes\b/.test(content)) {
+        missing.push("--lto=yes");
+      }
+      if (missing.length === 0) {
+        return [];
+      }
+      const line = findFirstLine(content, /--(?:mode=package|standalone|module|onefile)\b/i);
+      return [{
+        line,
+        detail: `Nuitka build omits recommended hardening flag(s): ${missing.join(", ")}.`,
+      }];
+    },
+    remediation: "Pass `--lto=yes --no-pyi-file --python-flag=no_docstrings --python-flag=no_asserts` to Nuitka (plus MSVC `/guard:cf /OPT:REF /OPT:ICF /DEBUG:NONE`) to strip metadata and flatten native call graphs without breaking runtime dataclass/FastAPI annotations.",
+  },
+  {
+    id: "PKG-009",
+    title: "Nuitka-compiled Python package missing frozen-host import guard",
+    category: "packaging",
+    severity: "high",
+    cwe: "CWE-656",
+    owasp: "A05:2021",
+    filenameRegex: /^__init__\.py$/i,
+    mode: "file",
+    check(content, relPosix, ctx) {
+      if (!ctx || !Array.isArray(ctx.fileList)) {
+        return [];
+      }
+      const parts = relPosix.split("/");
+      if (parts.length < 2 || parts.length > 3) {
+        return [];
+      }
+      if (parts.length === 3 && !/^(?:src|server|packages|lib)$/i.test(parts[0])) {
+        return [];
+      }
+      const pkgName = parts[parts.length - 2];
+      const pkgDir = parts.slice(0, -1).join("/");
+      const builder = ctx.fileList.find((rel) => {
+        if (!rel.endsWith(".py") && !rel.endsWith(".sh") && !rel.endsWith(".ps1")) {
+          return false;
+        }
+        const txt = ctx.readText(rel);
+        if (!txt || !/--mode=package\b/.test(txt)) {
+          return false;
+        }
+        return txt.includes(`"${pkgDir}"`) || txt.includes(`'${pkgDir}'`) || txt.includes(`--include-package=${pkgName}`);
+      });
+      if (!builder) {
+        return [];
+      }
+      if (/__compiled__/.test(content) && /(?:enforce_compiled_host|sys\.frozen|getattr\(\s*sys\s*,\s*["']frozen["']|_MEIPASS)/.test(content)) {
+        return [];
+      }
+      return [{
+        line: 1,
+        detail: `Compiled package '${pkgName}' (${relPosix}) lacks a __compiled__ frozen-host guard, allowing external Python processes to import its .pyd directly.`,
+      }];
+    },
+    remediation: "Guard compiled package `__init__.py` under `if \"__compiled__\" in globals():` to verify `sys.frozen`, PyInstaller's `FrozenImporter`, real executable path (`GetModuleFileNameW`), and Ed25519 manifest integrity before initializing.",
+  },
 
   // Runtime & IPC Hygiene (RT)
   {
@@ -424,6 +541,43 @@ export const SOURCE_RULES = [
     regex: /(?:JSONResponse\([^)]{0,400}traceback\.format_exc|res\.(?:send|json)\([^)]{0,200}(?:err|error)\.stack\b)/,
     detail: "Returning raw stack traces to API callers leaks internal file paths, framework versions, and code structure.",
     remediation: "Write full stack traces only to local server logs and return a generic error identifier or concise user-safe message.",
+  },
+  {
+    id: "RT-006",
+    title: "Desktop WebView launcher missing remote-debugging env sanitization or per-session IPC token",
+    category: "runtime",
+    severity: "medium",
+    cwe: "CWE-306",
+    owasp: "A07:2021",
+    extensions: [".py"],
+    mode: "file",
+    check(content) {
+      if (!/\bwebview\.start\s*\(/.test(content)) {
+        return [];
+      }
+      const line = findFirstLine(content, /\bwebview\.start\s*\(/);
+      const hits = [];
+      if (/\bwebview\.start\([^)]{0,200}\bdebug\s*=\s*True\b/.test(content)) {
+        hits.push({
+          line,
+          detail: "pywebview started with debug=True, enabling WebView2 DevTools in packaged runs.",
+        });
+      }
+      if (!/WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS/.test(content)) {
+        hits.push({
+          line,
+          detail: "Desktop WebView launcher does not sanitize inherited WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS remote-debugging flags.",
+        });
+      }
+      if (!/(?:session_token|token_urlsafe|token_hex)/.test(content)) {
+        hits.push({
+          line,
+          detail: "Desktop WebView launcher starts a local API without minting a per-session IPC token.",
+        });
+      }
+      return hits;
+    },
+    remediation: "Force `webview.start(..., debug=False)`, strip inherited `--remote-debugging-port/--remote-debugging-pipe` from `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and mint a random per-launch session token validated via header or HttpOnly cookie.",
   },
   {
     id: "SEC-004",

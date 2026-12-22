@@ -63,3 +63,70 @@ test("passes cleanly on hardened signed distribution folder", () => {
     assert.equal(report.stats.hasDetachedSignature, true);
   });
 });
+
+function buildSyntheticPe({ dllChars = 0x4160, pdbPath = "" } = {}) {
+  const buf = Buffer.alloc(1024, 0);
+  buf.write("MZ", 0, "ascii");
+  buf.writeUInt32LE(0x80, 0x3c); // e_lfanew
+  buf.write("PE\0\0", 0x80, "ascii");
+  buf.writeUInt16LE(0x8664, 0x84); // AMD64
+  buf.writeUInt16LE(1, 0x86); // NumberOfSections
+  buf.writeUInt16LE(240, 0x94); // SizeOfOptionalHeader (PE32+)
+  const opt = 0x98;
+  buf.writeUInt16LE(0x20b, opt); // PE32+
+  buf.writeUInt16LE(dllChars, opt + 70);
+  buf.writeUInt32LE(16, opt + 108); // NumberOfRvaAndSizes
+  // Section table starts at opt + 240 = 0x188
+  const sec = opt + 240;
+  buf.write(".rdata\0\0", sec, "ascii");
+  buf.writeUInt32LE(0x200, sec + 8); // VirtualSize
+  buf.writeUInt32LE(0x1000, sec + 12); // VirtualAddress
+  buf.writeUInt32LE(0x200, sec + 16); // SizeOfRawData
+  buf.writeUInt32LE(0x200, sec + 20); // PointerToRawData
+  if (pdbPath) {
+    // Debug directory at RVA 0x1000 -> file offset 0x200
+    buf.writeUInt32LE(0x1000, opt + 112 + 6 * 8);
+    buf.writeUInt32LE(28, opt + 112 + 6 * 8 + 4);
+    buf.writeUInt32LE(2, 0x200 + 12); // IMAGE_DEBUG_TYPE_CODEVIEW
+    const cvLen = 24 + Buffer.byteLength(pdbPath) + 1;
+    buf.writeUInt32LE(cvLen, 0x200 + 16);
+    buf.writeUInt32LE(0x240, 0x200 + 24);
+    buf.write("RSDS", 0x240, "ascii");
+    buf.write(pdbPath, 0x240 + 24, "utf8");
+  }
+  return buf;
+}
+
+test("detects PE missing CFG/ASLR, leaked CodeView PDB path, and shipped .pyi stub", () => {
+  withTempDir((dir) => {
+    fs.mkdirSync(path.join(dir, "_internal"), { recursive: true });
+    // Weak PE missing CFG (0x4000) and embedding a CodeView PDB path
+    fs.writeFileSync(
+      path.join(dir, "_internal", "myproduct.cp312-win_amd64.pyd"),
+      buildSyntheticPe({ dllChars: 0x0160, pdbPath: "C:\\Users\\alice\\repo\\myproduct.pdb" }),
+    );
+    fs.writeFileSync(path.join(dir, "_internal", "myproduct.pyi"), "SECRET_CONST = 1\n");
+    fs.writeFileSync(path.join(dir, "files.sha256"), "deadbeef  x\n");
+    fs.writeFileSync(path.join(dir, "files.sha256.sig"), "sig\n");
+
+    const report = auditDist(dir, { productPackages: ["myproduct"] });
+    const ids = new Set(report.findings.map((f) => f.ruleId));
+    assert.ok(ids.has("DIST-010"), "expected DIST-010 for missing CFG and CodeView PDB leak");
+    assert.ok(ids.has("DIST-011"), "expected DIST-011 for .pyi stub and embedded build path");
+    assert.equal(report.stats.peBinariesInspected, 1);
+  });
+
+  withTempDir((dir) => {
+    fs.mkdirSync(path.join(dir, "_internal"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "_internal", "myproduct.cp312-win_amd64.pyd"),
+      buildSyntheticPe({ dllChars: 0x4160, pdbPath: "" }),
+    );
+    fs.writeFileSync(path.join(dir, "files.sha256"), "deadbeef  x\n");
+    fs.writeFileSync(path.join(dir, "files.sha256.sig"), "sig\n");
+
+    const report = auditDist(dir, { productPackages: ["myproduct"] });
+    assert.equal(report.findings.length, 0);
+    assert.equal(report.score, 100);
+  });
+});

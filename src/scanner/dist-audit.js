@@ -7,6 +7,7 @@ import {
   scanFileChunksDualEncoding,
   walkFiles,
 } from "../utils/fs-walk.js";
+import { findBuildUserPathsInBinary, inspectPeBinary } from "../utils/pe-inspect.js";
 import { SECRET_PATTERNS } from "./rules.js";
 import { computeHardeningScore, summarizeBySeverity } from "./source-scan.js";
 
@@ -103,7 +104,50 @@ const ARTIFACT_CHECKS = [
     },
     remediation: "Compile product packages with Nuitka or Cython before staging and assert zero product .py/.pyc files remain in dist/.",
   },
+  {
+    id: "DIST-011",
+    title: "Python type stub (.pyi) shipped in release output",
+    severity: "high",
+    cwe: "CWE-540",
+    owasp: "A05:2021",
+    test: (rel, options) => {
+      if (!/\.pyi$/i.test(rel)) {
+        return false;
+      }
+      const productPackages = options.productPackages || [];
+      if (productPackages.length === 0) {
+        return !rel.includes("/");
+      }
+      const base = path.basename(rel).toLowerCase();
+      const lower = rel.toLowerCase();
+      return productPackages.some((pkg) => {
+        const p = pkg.toLowerCase();
+        return base === `${p}.pyi` || base.startsWith(`${p}.`) || lower.startsWith(`${p}/`) || lower.includes(`/${p}/`);
+      });
+    },
+    remediation: "Compile Nuitka extensions with `--no-pyi-file` and exclude all `.pyi` stubs from release staging so module constants and signatures do not ship.",
+  },
 ];
+
+function isAuditedPeBinary(relPosix, options) {
+  const base = path.basename(relPosix).toLowerCase();
+  const ext = path.extname(base);
+  const atRoot = !relPosix.includes("/");
+  if (ext === ".exe" && atRoot) {
+    return true;
+  }
+  if (ext === ".pyd") {
+    const productPackages = options.productPackages || [];
+    if (productPackages.length === 0) {
+      return true;
+    }
+    return productPackages.some((pkg) => {
+      const p = pkg.toLowerCase();
+      return base === `${p}.pyd` || base.startsWith(`${p}.`);
+    });
+  }
+  return false;
+}
 
 const PRIVATE_KEY_FILENAMES = new Set(["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
 
@@ -196,6 +240,7 @@ export function auditDist(distDir, options = {}) {
   let hasDetachedSignature = false;
   let textFilesScanned = 0;
   let skippedOversized = 0;
+  let peBinariesInspected = 0;
 
   for (const file of files) {
     const base = path.basename(file.relPosix).toLowerCase();
@@ -272,6 +317,62 @@ export function auditDist(distDir, options = {}) {
         skippedOversized += 1;
       }
     }
+
+    if (isAuditedPeBinary(file.relPosix, options)) {
+      const pe = inspectPeBinary(file.absPath);
+      if (pe) {
+        peBinariesInspected += 1;
+        const missingMitigations = [];
+        if (!pe.aslr) missingMitigations.push("ASLR/DYNAMIC_BASE");
+        if (!pe.dep) missingMitigations.push("DEP/NX_COMPAT");
+        if (pe.is64 && !pe.highEntropyVa) missingMitigations.push("HIGH_ENTROPY_VA");
+        if (!pe.cfg) missingMitigations.push("CFG/GUARD_CF");
+        if (missingMitigations.length > 0) {
+          const criticalMissing = !pe.aslr || !pe.dep;
+          findings.push({
+            ruleId: "DIST-010",
+            title: "PE binary missing native exploit/RE hardening mitigations",
+            category: "packaging",
+            severity: criticalMissing ? "high" : "medium",
+            cwe: "CWE-693",
+            owasp: "A05:2021",
+            file: file.relPosix,
+            line: 1,
+            detail: `PE binary is missing DllCharacteristics mitigation(s): ${missingMitigations.join(", ")}.`,
+            remediation: "Compile and link Windows binaries with ASLR (/DYNAMICBASE /HIGHENTROPYVA), DEP (/NXCOMPAT), Control Flow Guard (/guard:cf), and strip debug records (/DEBUG:NONE).",
+          });
+        }
+        if (pe.pdbPaths.length > 0) {
+          findings.push({
+            ruleId: "DIST-010",
+            title: "PE binary leaks CodeView PDB debug path",
+            category: "packaging",
+            severity: "medium",
+            cwe: "CWE-489",
+            owasp: "A05:2021",
+            file: file.relPosix,
+            line: 1,
+            detail: `PE CodeView RSDS debug record embeds local PDB path(s) (${pe.pdbPaths.length} entry).`,
+            remediation: "Link release binaries with `/DEBUG:NONE` (or `/PDBALTPATH:%_PDB%`) so developer workstation paths are not embedded in PE headers.",
+          });
+        }
+        const leakedPaths = findBuildUserPathsInBinary(file.absPath);
+        if (leakedPaths.length > 0) {
+          findings.push({
+            ruleId: "DIST-011",
+            title: "Packaged native binary embeds build-machine user profile paths",
+            category: "packaging",
+            severity: "low",
+            cwe: "CWE-538",
+            owasp: "A05:2021",
+            file: file.relPosix,
+            line: 1,
+            detail: `Found ${leakedPaths.length} machine-specific user path string(s) inside native binary.`,
+            remediation: "Build from a neutral path or strip debug/source path strings with compiler path-remapping flags (`/d1trimfile`, `-fmacro-prefix-map`, `--lto=yes`).",
+          });
+        }
+      }
+    }
   }
 
   if (files.length > 0 && !options.skipIntegrityCheck) {
@@ -321,6 +422,7 @@ export function auditDist(distDir, options = {}) {
     stats: {
       totalFiles: files.length,
       textFilesScanned,
+      peBinariesInspected,
       skippedOversized,
       hasIntegrityManifest,
       hasDetachedSignature,

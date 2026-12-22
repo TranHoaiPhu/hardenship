@@ -134,3 +134,30 @@ test("respects inline hardenship-ignore, .hardenshipignore, and method .eval() n
     assert.equal(report.score, 100);
   });
 });
+
+test("detects unguarded env auth overrides, Nuitka anti-RE gaps, missing host guard, and WebView IPC gaps", () => {
+  withTempDir((dir) => {
+    fs.mkdirSync(path.join(dir, "mytool"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "mytool", "__init__.py"), '__version__ = "1.0"\n');
+    fs.writeFileSync(
+      path.join(dir, "mytool", "auth.py"),
+      'import os\ndef user(): return os.environ.get("MYTOOL_JENKINS_NTID", "")\n',
+    );
+    fs.writeFileSync(
+      path.join(dir, "build_nuitka.py"),
+      'argv = ["python", "-m", "nuitka", "--mode=package", "mytool", "--include-package=mytool"]\n',
+    );
+    fs.writeFileSync(
+      path.join(dir, "desktop.py"),
+      'import webview\nwebview.start(gui="edgechromium", debug=False)\n',
+    );
+
+    const report = scanSource(dir);
+    const ids = new Set(report.findings.map((f) => f.ruleId));
+
+    assert.ok(ids.has("TB-011"), "expected TB-011 for unguarded env privilege override");
+    assert.ok(ids.has("PKG-008"), "expected PKG-008 for Nuitka missing anti-RE flags");
+    assert.ok(ids.has("PKG-009"), "expected PKG-009 for compiled package missing frozen-host guard");
+    assert.ok(ids.has("RT-006"), "expected RT-006 for desktop WebView missing debug-env strip and session token");
+  });
+});

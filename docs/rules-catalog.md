@@ -27,6 +27,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `TB-008` | High | CWE-942 | Wildcard CORS origin (`*`) combined with credentials enabled. |
 | `TB-009` | High | CWE-89 | Dynamic SQL query constructed via string interpolation or formatting. |
 | `TB-010` | Medium | CWE-327 | Weak cryptographic primitive (`AES-ECB` mode or `MD5`/`SHA-1` on passwords/secrets). |
+| `TB-011` | High | CWE-807 | Security-sensitive environment override (`*_DEV_NTIDS`, `*_SKIP_AUTH`, `*_JENKINS_NTID`, `*_ALLOW_DEBUGGER`) read without gating it off in frozen/production builds. |
 
 ## Build & Packaging Hardening (`PKG-*`)
 
@@ -39,6 +40,8 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `PKG-005` | Low | CWE-489 | Rust crate or workspace root `Cargo.toml` missing `strip` or `lto` under `[profile.release]` (workspace members are skipped). |
 | `PKG-006` | High | CWE-494 | Unverified `curl | sh`, `wget | bash`, or `iwr | iex` command in scripts/CI. |
 | `PKG-007` | Low | CWE-1104 | Floating container base image tag (`:latest`) in a Dockerfile. |
+| `PKG-008` | Medium | CWE-489 | Nuitka release build invocation missing `--lto=yes`, `--no-pyi-file`, `--python-flag=no_docstrings`, or `--python-flag=no_asserts`. |
+| `PKG-009` | High | CWE-656 | Nuitka-compiled Python package (`__init__.py`) missing a `__compiled__` frozen-host import guard, allowing external Python interpreters to import its `.pyd` directly. |
 
 ## Runtime & Local IPC (`RT-*`)
 
@@ -48,6 +51,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `RT-002` | High | CWE-489 | Remote debugging (`--remote-debugging-port`) or DevTools opened in application code. |
 | `RT-003` | High | CWE-22 | Python `tarfile`/`zipfile` `.extractall()` without path-traversal validation. |
 | `RT-005` | Medium | CWE-209 | Raw exception traceback/stack trace returned directly in an HTTP response body. |
+| `RT-006` | Medium | CWE-306 | Desktop WebView launcher (`webview.start`) missing `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` remote-debugging sanitization, missing per-session IPC token, or passing `debug=True`. |
 
 ## Release Artifact Hygiene Gate (`DIST-*`)
 
@@ -62,5 +66,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `DIST-007` | High | CWE-656 | Uncompiled product `.py`/`.pyc`/`.pyo` shipped for a declared `--product-package`. |
 | `DIST-008` | Medium | CWE-354 | Missing SHA-256 release integrity manifest (`files.sha256` / `SHA256SUMS`) at the distribution root. |
 | `DIST-009` | Medium | CWE-345 | Root integrity manifest present without a root-level detached cryptographic signature (`.sig`, `.asc`, `.minisig`, `.p7s`). |
+| `DIST-010` | Medium/High | CWE-693 / CWE-489 | Packaged Windows PE binary (`.exe`/product `.pyd`) missing ASLR, DEP, High-Entropy VA, or Control Flow Guard (`CFG`), or leaking a CodeView `RSDS` PDB path. |
+| `DIST-011` | Low/High | CWE-540 / CWE-538 | Uncompiled Python type stub (`.pyi`) shipped for a product package or build-machine user profile paths embedded inside a native product binary. |
 
 The dist secret scan reads text, bundle, sourcemap, `.pem`, `.asar`, and credential files (`.npmrc`, `.pypirc`, `.netrc`, `.git-credentials`) in 1 MiB overlapping chunks, decoding UTF-16-LE at both byte alignments.

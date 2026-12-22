@@ -25,8 +25,8 @@ function stackRecommendations(stacks) {
 
   if (stacks.includes("python") || stacks.includes("pyinstaller") || stacks.includes("nuitka")) {
     recs.layer1.push(
-      "Compile proprietary Python packages with Nuitka (`--standalone --no-pyi-file --python-flag=no_docstrings`) or Cython so zero product `.py`/`.pyc` bytecode ships in release archives.",
-      "Enable compiler/linker hardening (MSVC `/LTCG` `/DEBUG:NONE` or `-fvisibility=hidden -s`) and assert `product_bytecode == 0` in the release gate."
+      "Compile proprietary Python packages with Nuitka (`--standalone --lto=yes --no-pyi-file --python-flag=no_docstrings --python-flag=no_asserts`) so zero product `.py`/`.pyc` bytecode ships in release archives.",
+      "Enable compiler/linker hardening (MSVC `/guard:cf /OPT:REF /OPT:ICF /DEBUG:NONE` or `-fvisibility=hidden -s`), enforce an import-time `__compiled__` frozen-host guard on Nuitka package `.pyd` extensions, and assert `product_bytecode == 0` in the release gate."
     );
     recs.layer2.push(
       "Sign the Windows executable, compiled `.pyd` extensions, and installer with an organizational Authenticode certificate and RFC 3161 timestamp."
@@ -118,10 +118,10 @@ export function buildHardeningPlan(targetDir, options = {}) {
   const recs = stackRecommendations(stacks);
 
   const byLayer = {
-    layer0: allFindings.filter((f) => f.category === "secrets" || ["TB-001", "TB-002", "TB-008"].includes(f.ruleId)),
+    layer0: allFindings.filter((f) => f.category === "secrets" || ["TB-001", "TB-002", "TB-008", "TB-011"].includes(f.ruleId)),
     layer1: allFindings.filter((f) => f.category === "packaging"),
-    layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "TB-010", "PKG-006"].includes(f.ruleId)),
-    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007", "TB-009"].includes(f.ruleId)),
+    layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "TB-010", "PKG-006", "PKG-009"].includes(f.ruleId)),
+    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007", "TB-009", "RT-006"].includes(f.ruleId)),
     layer4: [],
   };
   // Every finding must land in at least one layer; unmapped rules default to runtime hardening.
