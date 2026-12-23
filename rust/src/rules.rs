@@ -81,7 +81,7 @@ fn is_ident_char(b: u8) -> bool {
 }
 
 fn is_word_list(val: &str) -> bool {
-    let mut parts = val.split(|c| matches!(c, '_' | '.' | '-'));
+    let mut parts = val.split(['_', '.', '-']);
     let mut count = 0usize;
     for part in &mut parts {
         if part.is_empty() || !part.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -169,16 +169,16 @@ pub fn strip_python_docstrings(content: &str) -> String {
                 }
             }
         }
-        if t.starts_with("\"\"\"") {
+        if let Some(rest) = t.strip_prefix("\"\"\"") {
             out.push("");
-            if !t[3..].contains("\"\"\"") {
+            if !rest.contains("\"\"\"") {
                 in_quote = Some("\"\"\"");
             }
             continue;
         }
-        if t.starts_with("'''") {
+        if let Some(rest) = t.strip_prefix("'''") {
             out.push("");
-            if !t[3..].contains("'''") {
+            if !rest.contains("'''") {
                 in_quote = Some("'''");
             }
             continue;

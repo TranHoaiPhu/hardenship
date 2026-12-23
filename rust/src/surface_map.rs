@@ -64,7 +64,7 @@ const LOCKFILES: &[&str] = &[
 
 fn path_has_token(rel: &str, tokens: &[&str]) -> bool {
     let low = rel.to_ascii_lowercase();
-    for seg in low.split(|c: char| matches!(c, '/' | '_' | '.' | '-')) {
+    for seg in low.split(['/', '_', '.', '-']) {
         if tokens.contains(&seg) {
             return true;
         }
