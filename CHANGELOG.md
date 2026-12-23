@@ -2,6 +2,20 @@
 
 All notable changes to HardenShip are documented in this file.
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- Zero-dependency Python package (`python/`, PyPI `hardenship`): full CLI (`map`, `scan`, `dist`, `threat-model`, `plan`, `rules`, `mcp`/`--mcp`), importable Python library API, universal `py3-none-any` wheel, and cross-runtime parity tests against Node.js.
+- Zero-dependency native Rust crate (`rust/`, crates.io `hardenship` + `cargo-hardenship` subcommand) with `[profile.release]` hardening (`strip = true`, `lto = true`, `codegen-units = 1`, `panic = "abort"`), full PE32/PE32+ and PyInstaller CArchive inspection, SARIF 2.1.0 output, stdio MCP server, and cross-runtime parity tests.
+- JSR package manifest (`jsr.json` -> `@tranhoaiphu/hardenship`).
+- Automated multi-registry publishing workflow (`.github/workflows/publish-registries.yml` for JSR OIDC, PyPI Trusted Publishing, and crates.io) and native release binary workflow (`.github/workflows/release-binaries.yml` for Linux x86_64, macOS arm64, and Windows x86_64 with `SHA256SUMS.txt`).
+- New source & release-artifact rules: `SEC-005` (plaintext client enrollment/bootstrap key), `TB-011` (unguarded env privilege/security overrides), `PKG-008` (Nuitka anti-RE flags), `PKG-009` (`__compiled__` frozen-host guard), `PKG-010` (PyInstaller `optimize=2`), `RT-006` (WebView2 debug-env sanitization & per-session IPC token), and `DIST-010`..`DIST-015` (PE ASLR/DEP/High-Entropy VA/CFG/RSDS PDB paths, `.pyi` stubs, binary-embedded build user paths, PyInstaller CArchive TOC bytecode, missing Authenticode security directory, and protection blueprint JSON leak).
+
+### Changed
+- Expanded `hardenship doctor` to verify version parity across `jsr.json`, `python/pyproject.toml`, and `rust/Cargo.toml`.
+- Added Python docstring blanking (`stripPythonDocstrings`), Vite 8 Rolldown drop recognition, and urllib3 `assert_fingerprint` TLS pinning exception to cut false positives.
+- Expanded CI (`.github/workflows/ci.yml`) to verify Node.js (9-cell OS/Node matrix), Python (unit tests + wheel/sdist build), and Rust (tests, `clippy -D warnings`, release self-scan).
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

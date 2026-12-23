@@ -362,6 +362,37 @@ export function validatePluginRepository(rootDir) {
     }
   }
 
+  const jsrPath = path.join(root, "jsr.json");
+  if (fs.existsSync(jsrPath)) {
+    try {
+      const jsr = JSON.parse(fs.readFileSync(jsrPath, "utf8"));
+      if (jsr.version !== expectedVersion) {
+        errors.push(`jsr.json: version "${jsr.version}" does not match package.json "${expectedVersion}"`);
+      }
+      checks.push("registry:jsr.json");
+    } catch (err) {
+      errors.push(`jsr.json: invalid JSON (${err.message})`);
+    }
+  }
+
+  for (const [rel, label] of [
+    ["python/pyproject.toml", "registry:python/pyproject.toml"],
+    ["rust/Cargo.toml", "registry:rust/Cargo.toml"],
+  ]) {
+    const full = path.join(root, ...rel.split("/"));
+    if (!fs.existsSync(full)) {
+      continue;
+    }
+    const text = fs.readFileSync(full, "utf8");
+    const match = /^\s*version\s*=\s*"([^"]+)"/m.exec(text);
+    if (!match) {
+      errors.push(`${rel}: missing version field`);
+    } else if (match[1] !== expectedVersion) {
+      errors.push(`${rel}: version "${match[1]}" does not match package.json "${expectedVersion}"`);
+    }
+    checks.push(label);
+  }
+
   return {
     ok: errors.length === 0,
     name: expectedName,

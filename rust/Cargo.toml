@@ -1,0 +1,32 @@
+[package]
+name = "hardenship"
+version = "1.2.0"
+edition = "2021"
+license = "MIT"
+authors = ["Tran Hoai Phu <piotran06@gmail.com>"]
+description = "Zero-dependency defensive SAST, UTF-8/UTF-16-LE secret scanner, dist/ release-artifact gate, STRIDE threat modeler, and stdio MCP server."
+repository = "https://github.com/TranHoaiPhu/hardenship"
+readme = "README.md"
+keywords = ["security", "sast", "secret-scanner", "sarif", "mcp"]
+categories = ["command-line-utilities", "development-tools"]
+exclude = ["target/"]
+
+[lib]
+name = "hardenship"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hardenship"
+path = "src/main.rs"
+
+[[bin]]
+name = "cargo-hardenship"
+path = "src/bin/cargo-hardenship.rs"
+
+[dependencies]
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"

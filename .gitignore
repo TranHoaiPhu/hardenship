@@ -5,3 +5,7 @@ node_modules/
 coverage/
 .DS_Store
 Thumbs.db
+python/dist/
+python/src/**/*.egg-info/
+**/__pycache__/
+rust/target/

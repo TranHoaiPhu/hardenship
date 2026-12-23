@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hardenship"
+version = "1.2.0"
+description = "Zero-dependency defensive SAST, UTF-8/UTF-16-LE secret scanner, dist/ release-artifact gate, STRIDE threat modeler, and stdio MCP server."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+  { name = "Tran Hoai Phu", email = "piotran06@gmail.com" },
+]
+keywords = [
+  "security",
+  "security-scanner",
+  "sast",
+  "secret-scanner",
+  "sarif",
+  "release-gate",
+  "devsecops",
+  "hardening",
+  "threat-modeling",
+  "mcp",
+  "mcp-server",
+  "coding-agent",
+  "cli",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/TranHoaiPhu/hardenship"
+Repository = "https://github.com/TranHoaiPhu/hardenship"
+Issues = "https://github.com/TranHoaiPhu/hardenship/issues"
+
+[project.scripts]
+hardenship = "hardenship.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hardenship"]

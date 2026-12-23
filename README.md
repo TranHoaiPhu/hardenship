@@ -11,6 +11,9 @@
 <p align="center">
   <a href="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml"><img src="https://github.com/TranHoaiPhu/hardenship/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/v/hardenship?color=ea580c" alt="npm version" /></a>
+  <a href="https://pypi.org/project/hardenship/"><img src="https://img.shields.io/pypi/v/hardenship?color=ea580c&amp;label=pypi" alt="PyPI version" /></a>
+  <a href="https://crates.io/crates/hardenship"><img src="https://img.shields.io/crates/v/hardenship?color=ea580c" alt="crates.io version" /></a>
+  <a href="https://jsr.io/@tranhoaiphu/hardenship"><img src="https://jsr.io/badges/@tranhoaiphu/hardenship" alt="JSR version" /></a>
   <a href="https://www.npmjs.com/package/hardenship#provenance"><img src="https://img.shields.io/badge/npm-provenance-ea580c?logo=npm" alt="npm provenance" /></a>
   <a href="https://www.npmjs.com/package/hardenship"><img src="https://img.shields.io/npm/dm/hardenship?color=ea580c" alt="npm monthly downloads" /></a>
   <a href="https://github.com/TranHoaiPhu/hardenship"><img src="https://img.shields.io/github/stars/TranHoaiPhu/hardenship?style=social" alt="Star HardenShip on GitHub" /></a>
@@ -127,6 +130,38 @@ npx hardenship install --agent claude --agent cursor --scope project
 npx hardenship install --list
 ```
 
+### PyPI (Python CLI, Library & MCP — Zero Dependencies)
+
+```bash
+uvx hardenship scan .
+pipx install hardenship
+pip install hardenship
+```
+
+```python
+from hardenship import scan_source, audit_dist, format_sarif
+
+report = scan_source(".")
+print(report["score"], report["summary"])
+```
+
+### crates.io (Native Rust Binary & `cargo hardenship` — Zero Dependencies)
+
+```bash
+cargo install hardenship
+hardenship scan . --fail-on high
+cargo hardenship dist ./dist --fail-on high
+```
+
+Prebuilt native archives for Linux (`x86_64`), macOS (`aarch64`), and Windows (`x86_64`) with `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/TranHoaiPhu/hardenship/releases).
+
+### JSR (Deno / TypeScript / Node.js)
+
+```bash
+npx jsr add @tranhoaiphu/hardenship
+deno add jsr:@tranhoaiphu/hardenship
+```
+
 ### Homebrew & Docker
 
 ```bash
@@ -171,7 +206,7 @@ npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
 ### Example Output
 
 ```text
-HardenShip Source Security Scan v1.1.0
+HardenShip Source Security Scan v1.2.0
 Target: /workspace/my-desktop-app
 Detected stacks: fastapi, python, pyinstaller, vite
 Scanned 84 file(s) in 38ms
@@ -254,7 +289,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/TranHoaiPhu/hardenship
-    rev: v1.1.0
+    rev: v1.2.0
     hooks:
       - id: hardenship-scan
 ```

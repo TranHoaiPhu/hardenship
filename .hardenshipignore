@@ -1,5 +1,9 @@
 # Test and benchmark fixtures intentionally contain synthetic vulnerable patterns.
 tests/**
 benchmarks/**
+python/tests/**
+python/dist/**
+rust/tests/**
+rust/target/**
 *.sarif
 *.tgz
