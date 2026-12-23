@@ -7,7 +7,11 @@ import {
   scanFileChunksDualEncoding,
   walkFiles,
 } from "../utils/fs-walk.js";
-import { findBuildUserPathsInBinary, inspectPeBinary } from "../utils/pe-inspect.js";
+import {
+  findBuildUserPathsInBinary,
+  inspectPeBinary,
+  inspectPyInstallerArchive,
+} from "../utils/pe-inspect.js";
 import { SECRET_PATTERNS } from "./rules.js";
 import { computeHardeningScore, summarizeBySeverity } from "./source-scan.js";
 
@@ -126,6 +130,18 @@ const ARTIFACT_CHECKS = [
       });
     },
     remediation: "Compile Nuitka extensions with `--no-pyi-file` and exclude all `.pyi` stubs from release staging so module constants and signatures do not ship.",
+  },
+  {
+    id: "DIST-015",
+    title: "Build protection blueprint metadata shipped in release output",
+    severity: "low",
+    cwe: "CWE-200",
+    owasp: "A05:2021",
+    test: (rel) => {
+      const base = path.basename(rel).toLowerCase();
+      return base === "protection.json" || base === "hardening-report.json";
+    },
+    remediation: "Keep build protection checklists in CI/release metadata outside the shipped application directory so reverse engineers are not handed an inventory of compiled extensions and checks.",
   },
 ];
 
@@ -359,7 +375,7 @@ export function auditDist(distDir, options = {}) {
         const leakedPaths = findBuildUserPathsInBinary(file.absPath);
         if (leakedPaths.length > 0) {
           findings.push({
-            ruleId: "DIST-011",
+            ruleId: "DIST-012",
             title: "Packaged native binary embeds build-machine user profile paths",
             category: "packaging",
             severity: "low",
@@ -370,6 +386,64 @@ export function auditDist(distDir, options = {}) {
             detail: `Found ${leakedPaths.length} machine-specific user path string(s) inside native binary.`,
             remediation: "Build from a neutral path or strip debug/source path strings with compiler path-remapping flags (`/d1trimfile`, `-fmacro-prefix-map`, `--lto=yes`).",
           });
+        }
+        if (atRoot && ext === ".exe" && !pe.hasAuthenticode) {
+          findings.push({
+            ruleId: "DIST-014",
+            title: "Packaged Windows executable lacks OS Authenticode signature",
+            category: "integrity",
+            severity: "low",
+            cwe: "CWE-345",
+            owasp: "A08:2021",
+            file: file.relPosix,
+            line: 1,
+            detail: "PE IMAGE_DIRECTORY_ENTRY_SECURITY is empty; Windows OS trust cannot detect offline binary patching.",
+            remediation: "Sign shipped executables and installers with an enterprise PKI or EV Authenticode certificate plus RFC 3161 timestamp (`signtool sign /fd SHA256 /tr ...`).",
+          });
+        }
+      }
+
+      if (atRoot && ext === ".exe") {
+        const pyi = inspectPyInstallerArchive(file.absPath);
+        if (pyi && pyi.hasArchive) {
+          const productPackages = (options.productPackages || []).map((p) => p.toLowerCase());
+          const productHits = productPackages.length > 0
+            ? pyi.entryNames.filter((name) => {
+              const lower = name.toLowerCase();
+              return productPackages.some((pkg) => lower === pkg || lower.startsWith(`${pkg}.`) || lower.startsWith(`${pkg}/`));
+            })
+            : [];
+          const oversizedScripts = pyi.scripts.filter(
+            (s) => !/^pyi(?:boot|mod|rth)/i.test(s.name) && s.uncompressedBytes > 4096,
+          );
+          if (productHits.length > 0) {
+            findings.push({
+              ruleId: "DIST-013",
+              title: "PyInstaller CArchive embeds extractable product bytecode",
+              category: "packaging",
+              severity: "high",
+              cwe: "CWE-656",
+              owasp: "A05:2021",
+              file: file.relPosix,
+              line: 1,
+              detail: `PyInstaller CArchive (${pyi.entryCount} entries) contains declared product module(s): ${productHits.slice(0, 4).join(", ")}.`,
+              remediation: "Compile product packages to native machine code (Nuitka --standalone or --mode=package) and verify zero product modules remain inside the PyInstaller CArchive or PYZ.",
+            });
+          } else if (oversizedScripts.length > 0) {
+            const names = oversizedScripts.map((s) => `${s.name} (${s.uncompressedBytes} B)`).join(", ");
+            findings.push({
+              ruleId: "DIST-013",
+              title: "PyInstaller CArchive ships large extractable entry script bytecode",
+              category: "packaging",
+              severity: "medium",
+              cwe: "CWE-656",
+              owasp: "A05:2021",
+              file: file.relPosix,
+              line: 1,
+              detail: `PyInstaller CArchive carries extractable entry script(s) >4 KiB: ${names}.`,
+              remediation: "Move startup security/bootstrap logic into the compiled native extension, keep the PyInstaller entry stub minimal, and build the spec with `optimize=2` (or migrate to pure Nuitka --standalone).",
+            });
+          }
         }
       }
     }

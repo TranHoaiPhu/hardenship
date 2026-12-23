@@ -112,7 +112,8 @@ test("detects PE missing CFG/ASLR, leaked CodeView PDB path, and shipped .pyi st
     const report = auditDist(dir, { productPackages: ["myproduct"] });
     const ids = new Set(report.findings.map((f) => f.ruleId));
     assert.ok(ids.has("DIST-010"), "expected DIST-010 for missing CFG and CodeView PDB leak");
-    assert.ok(ids.has("DIST-011"), "expected DIST-011 for .pyi stub and embedded build path");
+    assert.ok(ids.has("DIST-011"), "expected DIST-011 for .pyi stub");
+    assert.ok(ids.has("DIST-012"), "expected DIST-012 for embedded build user path");
     assert.equal(report.stats.peBinariesInspected, 1);
   });
 
@@ -128,5 +129,53 @@ test("detects PE missing CFG/ASLR, leaked CodeView PDB path, and shipped .pyi st
     const report = auditDist(dir, { productPackages: ["myproduct"] });
     assert.equal(report.findings.length, 0);
     assert.equal(report.score, 100);
+  });
+});
+
+function buildSyntheticPyInstallerExe({ scriptName = "run_frozen", scriptSize = 10000, signed = false } = {}) {
+  const pe = buildSyntheticPe({ dllChars: 0x4160, pdbPath: "" });
+  if (signed) {
+    // Populate IMAGE_DIRECTORY_ENTRY_SECURITY (index 4) in PE32+ optional header (0x98 + 112 + 4*8)
+    pe.writeUInt32LE(0x380, 0x98 + 112 + 4 * 8);
+    pe.writeUInt32LE(64, 0x98 + 112 + 4 * 8 + 4);
+  }
+  const nameBuf = Buffer.from(scriptName + "\0", "utf8");
+  const entryLen = 18 + nameBuf.length;
+  const toc = Buffer.alloc(entryLen, 0);
+  toc.writeUInt32BE(entryLen, 0);
+  toc.writeUInt32BE(0, 4);
+  toc.writeUInt32BE(128, 8);
+  toc.writeUInt32BE(scriptSize, 12);
+  toc[16] = 1;
+  toc[17] = "s".charCodeAt(0);
+  nameBuf.copy(toc, 18);
+
+  const cookie = Buffer.alloc(88, 0);
+  Buffer.from([0x4d, 0x45, 0x49, 0x0c, 0x0b, 0x0a, 0x0b, 0x0e]).copy(cookie, 0);
+  const pkgLength = toc.length + cookie.length;
+  cookie.writeUInt32BE(pkgLength, 8);
+  cookie.writeUInt32BE(0, 12);
+  cookie.writeUInt32BE(toc.length, 16);
+  cookie.writeUInt32BE(311, 20);
+
+  return Buffer.concat([pe, toc, cookie]);
+}
+
+test("detects PyInstaller CArchive exposure, unsigned root exe, protection blueprint, and enrollment_key", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(path.join(dir, "App.exe"), buildSyntheticPyInstallerExe({ scriptName: "run_frozen", scriptSize: 11000, signed: false }));
+    fs.writeFileSync(path.join(dir, "protection.json"), JSON.stringify({ protected: true }));
+    const syntheticEnroll = ["k9X", "4mQ8zP2wR7nL5vB1cT6yF3hJ0dS8uA4e"].join("");
+    fs.writeFileSync(path.join(dir, "telemetry-default.json"), JSON.stringify({ enrollment_key: syntheticEnroll }));
+    fs.writeFileSync(path.join(dir, "files.sha256"), "deadbeef  App.exe\n");
+    fs.writeFileSync(path.join(dir, "files.sha256.sig"), "sig\n");
+
+    const report = auditDist(dir, { productPackages: ["myproduct"] });
+    const ids = new Set(report.findings.map((f) => f.ruleId));
+    assert.ok(ids.has("DIST-013"), "expected DIST-013 for oversized PyInstaller entry script");
+    assert.ok(ids.has("DIST-014"), "expected DIST-014 for unsigned root exe");
+    assert.ok(ids.has("DIST-015"), "expected DIST-015 for shipped protection.json blueprint");
+    assert.ok(ids.has("SEC-005"), "expected SEC-005 for plaintext enrollment_key");
+    assert.equal(JSON.stringify(report).includes(syntheticEnroll), false, "must redact enrollment_key");
   });
 });

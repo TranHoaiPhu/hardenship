@@ -30,20 +30,23 @@ npx hardenship dist ./dist/MyApp --product-package myapp --product-package core 
 
 Verify each of the following conditions against the actual files in `dist/`:
 
-1. **Zero Source & Symbol Leaks**
+1. **Zero Source, Stub & Symbol Leaks**
    - No `.js.map` / `.css.map` sourcemaps (`DIST-001`).
    - No `.pdb`, `.dSYM`, `.dwarf`, or `.dbg` debug symbol files (`DIST-002`).
    - No raw `.ts`, `.cs`, `.go`, `.rs`, `.java`, or `.cpp` files (`DIST-004`).
-   - No product `.py`/`.pyc`/`.pyo` files when native AOT compilation is expected (`DIST-007`).
-2. **Zero Environment, Backup, or History Leaks**
+   - No product `.py`/`.pyc`/`.pyo` files or `.pyi` stubs when native AOT compilation is expected (`DIST-007`, `DIST-011`).
+   - No extractable PyInstaller CArchive carrying product modules or oversized unstripped entry scripts (`DIST-013`).
+2. **Native PE Mitigations & Binary Hygiene**
+   - Confirm shipped `.exe` and compiled `.pyd` binaries enable `ASLR`, `DEP`, `HIGH_ENTROPY_VA`, and `CFG` (`/guard:cf`), carry zero CodeView `RSDS` PDB paths (`DIST-010`), and embed zero build-machine user profile paths (`DIST-012`).
+3. **Zero Environment, Backup, Blueprint, or History Leaks**
    - No `.env`, `.key`, `.p12`, `.pfx`, `.bak*`, `.log`, `.sqlite`/`.db`, or `.git/` directories (`DIST-003`, `DIST-005`, `DIST-006`).
-   - No build-machine absolute user paths inside `install.json` or generated metadata.
-3. **Dual-Encoding Secret Hygiene**
-   - Confirm chunked UTF-8 and UTF-16-LE scans complete across every text, JSON, JS, HTML, and config file with zero hits and zero silently skipped oversized files.
+   - No shipped build-protection checklists (`protection.json`, `DIST-015`) or build-machine absolute user paths inside `install.json` or generated metadata.
+4. **Dual-Encoding Secret Hygiene**
+   - Confirm chunked UTF-8 and UTF-16-LE scans complete across every text, JSON, JS, HTML, and config file (including client `enrollment_key` fields) with zero hits and zero silently skipped oversized files.
    - Never print matched secret text into CI logs or reports.
-4. **Cryptographic Integrity & Code Signing**
+5. **Cryptographic Integrity & Code Signing**
    - Confirm a SHA-256 manifest (`files.sha256` / `SHA256SUMS`) and detached signature (`.sig` / `.asc` / `.minisig`) are present (`DIST-008`, `DIST-009`).
-   - Verify OS signatures where applicable (`signtool verify /pa`, `codesign --verify --deep --strict`, `cosign verify-blob`).
+   - Verify OS Authenticode/codesign signatures on shipped root executables (`DIST-014`, `signtool verify /pa`, `codesign --verify --deep --strict`, `cosign verify-blob`).
 
 ## Step 3: Wire Blocking CI Enforcement
 

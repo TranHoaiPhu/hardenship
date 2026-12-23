@@ -13,7 +13,7 @@ import {
   loadIgnorePatterns,
   walkFiles,
 } from "../utils/fs-walk.js";
-import { SECRET_PATTERNS, SOURCE_RULES, isCommentLine } from "./rules.js";
+import { SECRET_PATTERNS, SOURCE_RULES, isCommentLine, stripPythonDocstrings } from "./rules.js";
 
 const NON_SHIPPED_DIR_RE = /(?:^|\/)(?:tests?|__tests__|__mocks__|spec|specs|testing|testdata|fixtures?|examples?|__examples?[^/]*|samples?|templates?|docs?|docs_src|benchmarks?|fuzz|e2e)\//i;
 const NON_SHIPPED_FILE_RE = /(?:^test_[^/]*\.py|_test\.(?:py|go|rs)|\.(?:test|spec)\.[cm]?[jt]sx?|^conftest\.py)$/i;
@@ -300,6 +300,9 @@ export function scanSource(targetDir, options = {}) {
 
     const utf8Text = encodings[0].text;
     const utf8Lines = utf8Text.split(/\r\n|\r|\n/);
+    const isPyFile = file.relPosix.toLowerCase().endsWith(".py") || file.relPosix.toLowerCase().endsWith(".spec");
+    const structuralText = isPyFile ? stripPythonDocstrings(utf8Text) : utf8Text;
+    const structuralLines = isPyFile ? structuralText.split("\n") : utf8Lines;
 
     for (const rule of SOURCE_RULES) {
       if (secretsOnly && rule.category !== "secrets") {
@@ -308,7 +311,7 @@ export function scanSource(targetDir, options = {}) {
       if (!isRuleApplicableToFile(rule, file.relPosix)) {
         continue;
       }
-      if (rule.applies && !rule.applies(file.relPosix, utf8Text, ruleContext)) {
+      if (rule.applies && !rule.applies(file.relPosix, structuralText, ruleContext)) {
         continue;
       }
 
@@ -316,7 +319,7 @@ export function scanSource(targetDir, options = {}) {
         if (INLINE_IGNORE_RE.test(utf8Lines[0] || "") && isInlineIgnored(utf8Lines[0], rule.id)) {
           continue;
         }
-        const hits = rule.check(utf8Text, file.relPosix, ruleContext);
+        const hits = rule.check(structuralText, file.relPosix, ruleContext);
         for (const hit of hits) {
           const hitLineText = utf8Lines[(hit.line || 1) - 1] || "";
           if (isInlineIgnored(hitLineText, rule.id)) {
@@ -336,9 +339,9 @@ export function scanSource(targetDir, options = {}) {
           });
         }
       } else if (rule.mode === "line") {
-        for (let idx = 0; idx < utf8Lines.length; idx += 1) {
-          const lineText = utf8Lines[idx];
-          if (isCommentLine(lineText) || isInlineIgnored(lineText, rule.id)) {
+        for (let idx = 0; idx < structuralLines.length; idx += 1) {
+          const lineText = structuralLines[idx];
+          if (isCommentLine(lineText) || isInlineIgnored(utf8Lines[idx] || "", rule.id)) {
             continue;
           }
           rule.regex.lastIndex = 0;

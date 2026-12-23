@@ -67,9 +67,19 @@ export const SECRET_PATTERNS = [
     severity: "high",
     cwe: "CWE-798",
     owasp: "A02:2021",
-    regex: /(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?token|secret[_-]?key|db[_-]?password|passwd|password)\s*[:=]\s*["']([^"'\s]{16,128})["']/gi,
+    regex: /(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?token|secret[_-]?key|db[_-]?password|passwd|password)["']?\s*[:=]\s*["']([^"'\s]{16,128})["']/gi,
     validateMatch: (match) => isLikelySecretValue(match[1]),
     remediation: "Move secrets out of source code and static configs into runtime environment variables or a server-side token broker.",
+  },
+  {
+    id: "SEC-005",
+    name: "Plaintext Client Enrollment / Bootstrap Key",
+    severity: "medium",
+    cwe: "CWE-798",
+    owasp: "A02:2021",
+    regex: /(?:enrollment[_-]?key|enrol[_-]?key|bootstrap[_-]?key|registration[_-]?key)["']?\s*[:=]\s*["']([^"'\s]{16,128})["']/gi,
+    validateMatch: (match) => isLikelySecretValue(match[1]),
+    remediation: "Replace shared client-shipped enrollment keys with authenticated per-user directory/Kerberos/mTLS onboarding on the server, and block privileged/reserved accounts from shared-key enrollment.",
   },
 ];
 
@@ -127,9 +137,38 @@ export const SOURCE_RULES = [
     cwe: "CWE-295",
     owasp: "A02:2021",
     extensions: [".py", ".js", ".ts", ".mjs", ".cjs", ".go", ".rs", ".cs", ".java", ".sh", ".ps1"],
-    mode: "line",
-    regex: /(?:verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0|scheme['"]?\s*[:=]\s*['"]plain['"])/,
-    detail: "TLS verification bypass or plaintext fallback weakens transport/storage confidentiality and integrity.",
+    mode: "file",
+    check(content) {
+      const verifyFalseRe = /\bverify\s*=\s*False\b/;
+      const otherRe = /(?:rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0|scheme['"]?\s*[:=]\s*['"]plain['"])/;
+      const lines = content.split(/\r\n|\r|\n/);
+      const hits = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        const lineText = lines[i];
+        if (isCommentLine(lineText)) {
+          continue;
+        }
+        if (otherRe.test(lineText)) {
+          hits.push({
+            line: i + 1,
+            detail: "TLS verification bypass or plaintext fallback weakens transport/storage confidentiality and integrity.",
+          });
+          continue;
+        }
+        if (verifyFalseRe.test(lineText)) {
+          // Requests + urllib3 certificate pinning sets session.verify = False paired with assert_fingerprint.
+          const nearby = lines.slice(Math.max(0, i - 12), Math.min(lines.length, i + 4)).join("\n");
+          if (/\bassert_fingerprint\b/.test(nearby)) {
+            continue;
+          }
+          hits.push({
+            line: i + 1,
+            detail: "TLS verification bypass or plaintext fallback weakens transport/storage confidentiality and integrity.",
+          });
+        }
+      }
+      return hits;
+    },
     remediation: "Enforce strict TLS certificate verification and fail closed instead of falling back to plaintext storage when OS keystores (DPAPI/Keychain) are unavailable.",
   },
   {
@@ -307,12 +346,15 @@ export const SOURCE_RULES = [
     filenameRegex: /^vite\.config\.(?:js|ts|mjs|cjs)$/i,
     mode: "file",
     check(content) {
-      if (!/drop\s*:\s*\[[^\]]{0,200}debugger/i.test(content) && !/drop_console\s*:\s*true/i.test(content)) {
-        return [{ line: 1, detail: "Vite production build retains console logs and debugger statements unless esbuild.drop is configured." }];
+      const hasEsbuildDrop = /drop\s*:\s*\[[^\]]{0,200}debugger/i.test(content);
+      const hasTerserDrop = /drop_console\s*:\s*true/i.test(content);
+      const hasRolldownDrop = /dropConsole\s*:\s*true/.test(content) && /dropDebugger\s*:\s*true/.test(content);
+      if (!hasEsbuildDrop && !hasTerserDrop && !hasRolldownDrop) {
+        return [{ line: 1, detail: "Vite production build retains console logs and debugger statements unless esbuild.drop or Rolldown minify.compress.dropConsole/dropDebugger is configured." }];
       }
       return [];
     },
-    remediation: "Add `esbuild: { drop: ['console', 'debugger'] }` in vite.config to strip noisy diagnostics from production bundles.",
+    remediation: "Configure `esbuild: { drop: ['console', 'debugger'] }` (or `rolldownOptions.output.minify.compress: { dropConsole: true, dropDebugger: true }` on Vite 8+) to strip noisy diagnostics from production bundles.",
   },
   {
     id: "PKG-003",
@@ -489,6 +531,31 @@ export const SOURCE_RULES = [
     remediation: "Guard compiled package `__init__.py` under `if \"__compiled__\" in globals():` to verify `sys.frozen`, PyInstaller's `FrozenImporter`, real executable path (`GetModuleFileNameW`), and Ed25519 manifest integrity before initializing.",
   },
 
+  {
+    id: "PKG-010",
+    title: "PyInstaller build spec does not enable optimize=2 bytecode stripping",
+    category: "packaging",
+    severity: "low",
+    cwe: "CWE-489",
+    owasp: "A05:2021",
+    extensions: [".spec"],
+    mode: "file",
+    check(content) {
+      if (!/\bAnalysis\s*\(/.test(content)) {
+        return [];
+      }
+      if (/\boptimize\s*=\s*2\b/.test(content)) {
+        return [];
+      }
+      const line = findFirstLine(content, /\bAnalysis\s*\(/);
+      return [{
+        line,
+        detail: "PyInstaller Analysis() omits `optimize=2`, leaving docstrings and assert statements inside bundled entry scripts and PYZ bytecode.",
+      }];
+    },
+    remediation: "Set `optimize=2` in `Analysis(...)` to strip docstrings and asserts from bundled entry scripts and PYZ archives.",
+  },
+
   // Runtime & IPC Hygiene (RT)
   {
     id: "RT-001",
@@ -563,13 +630,16 @@ export const SOURCE_RULES = [
           detail: "pywebview started with debug=True, enabling WebView2 DevTools in packaged runs.",
         });
       }
-      if (!/WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS/.test(content)) {
+      const sanitizesWebviewEnv = /WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS|allow_autoplay\s*\(|sanitize_webview/i.test(content);
+      if (!sanitizesWebviewEnv) {
         hits.push({
           line,
           detail: "Desktop WebView launcher does not sanitize inherited WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS remote-debugging flags.",
         });
       }
-      if (!/(?:session_token|token_urlsafe|token_hex)/.test(content)) {
+      const servesLocalApi = /(?:uvicorn|create_app|start_in_background|127\.0\.0\.1|localhost|http:\/\/)/i.test(content);
+      const usesStaticHtmlOnly = /\bwebview\.create_window\([^)]{0,300}\bhtml\s*=/.test(content) && !servesLocalApi;
+      if (!usesStaticHtmlOnly && !/(?:session_token|token_urlsafe|token_hex)/.test(content)) {
         hits.push({
           line,
           detail: "Desktop WebView launcher starts a local API without minting a per-session IPC token.",
@@ -602,6 +672,40 @@ function findFirstLine(content, rx) {
     }
   }
   return 1;
+}
+
+/**
+ * Blank out standalone Python triple-quoted docstrings while preserving line count
+ * so structural rules never false-positive on documentation examples.
+ * Never used for SECRET_PATTERNS (secrets in docstrings are still reported).
+ */
+export function stripPythonDocstrings(content) {
+  const lines = content.split(/\r\n|\r|\n/);
+  const out = [];
+  let inQuote = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (inQuote) {
+      out.push("");
+      if (line.includes(inQuote)) {
+        inQuote = null;
+      }
+      continue;
+    }
+    const trimmed = line.trimStart();
+    const startMatch = /^(?:[rRuUbBfF]{0,2})("""|''')/.exec(trimmed);
+    if (startMatch) {
+      const q = startMatch[1];
+      const after = trimmed.slice(startMatch[0].length);
+      out.push("");
+      if (!after.includes(q)) {
+        inQuote = q;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
 }
 
 /**

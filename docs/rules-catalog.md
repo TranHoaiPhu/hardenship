@@ -12,6 +12,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `SEC-002` | Critical | CWE-321 | Embedded PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----`). |
 | `SEC-003` | High | CWE-798 | High-entropy hardcoded credential assignment (`api_key`, `access_token`, `client_secret`, `password`) with placeholder filtering. |
 | `SEC-004` | Low | CWE-538 | Hardcoded machine-specific user profile paths (`C:\Users\<user>`, `/Users/<user>`, `/home/<user>`). |
+| `SEC-005` | Medium | CWE-798 | Plaintext client-shipped enrollment or bootstrap key (`enrollment_key`, `bootstrap_key`) in source or release configs (value redacted). |
 
 ## Trust Boundaries (`TB-*`)
 
@@ -19,7 +20,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | --- | --- | --- | --- |
 | `TB-001` | High | CWE-321 | Client-side embedded key derivation (PBKDF2/Fernet/AES) paired with static XOR/byte-array key or salt material. |
 | `TB-002` | High | CWE-259 | Client-side hardcoded password digest verified locally (`_PASSWORDS` / `ADMIN_HASH` + KDF/constant-time compare). |
-| `TB-003` | High | CWE-295 | Disabled TLS certificate verification (`verify=False`, `rejectUnauthorized: false`, `InsecureSkipVerify: true`) or `"plain"` keystore fallback. |
+| `TB-003` | High | CWE-295 | Unpinned TLS certificate verification bypass (`verify=False` without `assert_fingerprint`, `rejectUnauthorized: false`, `InsecureSkipVerify: true`) or `"plain"` keystore fallback. |
 | `TB-004` | High | CWE-494 | Explicit unsigned update/manifest bypass (`allowUnsigned`, `skipSignature`, accepting unsigned manifests). |
 | `TB-005` | Medium | CWE-598 | Session or API token accepted or sent via URL query parameter (`?k=`, `?token=`, `?api_key=`). |
 | `TB-006` | Medium | CWE-215 | Unconditional FastAPI docs / OpenAPI schema (`docs_url`, `openapi_url`, `redoc_url` set to a path), `app.run(debug=True)`, or module-level `DEBUG = True`. |
@@ -34,7 +35,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | Rule ID | Severity | CWE | Description |
 | --- | --- | --- | --- |
 | `PKG-001` | High | CWE-540 | Production sourcemaps enabled in Vite, Webpack, Rollup, Next.js, or TypeScript configs. |
-| `PKG-002` | Low | CWE-489 | Vite production config retains `console` and `debugger` statements (`esbuild.drop` missing). |
+| `PKG-002` | Low | CWE-489 | Vite production config retains `console` and `debugger` statements (`esbuild.drop` / Rolldown `dropConsole` + `dropDebugger` missing). |
 | `PKG-003` | Medium | CWE-656 | PyInstaller `.spec` without native AOT compilation gate (PyInstaller 6+ ships readable `.pyc` archives). |
 | `PKG-004` | Critical | CWE-749 | Insecure Electron `webPreferences` (`nodeIntegration: true`, `contextIsolation: false`, `webSecurity: false`) or `asar: false`. |
 | `PKG-005` | Low | CWE-489 | Rust crate or workspace root `Cargo.toml` missing `strip` or `lto` under `[profile.release]` (workspace members are skipped). |
@@ -42,6 +43,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `PKG-007` | Low | CWE-1104 | Floating container base image tag (`:latest`) in a Dockerfile. |
 | `PKG-008` | Medium | CWE-489 | Nuitka release build invocation missing `--lto=yes`, `--no-pyi-file`, `--python-flag=no_docstrings`, or `--python-flag=no_asserts`. |
 | `PKG-009` | High | CWE-656 | Nuitka-compiled Python package (`__init__.py`) missing a `__compiled__` frozen-host import guard, allowing external Python interpreters to import its `.pyd` directly. |
+| `PKG-010` | Low | CWE-489 | PyInstaller `.spec` omits `optimize=2`, retaining docstrings and assert statements in bundled entry scripts and `PYZ` bytecode. |
 
 ## Runtime & Local IPC (`RT-*`)
 
@@ -67,6 +69,10 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `DIST-008` | Medium | CWE-354 | Missing SHA-256 release integrity manifest (`files.sha256` / `SHA256SUMS`) at the distribution root. |
 | `DIST-009` | Medium | CWE-345 | Root integrity manifest present without a root-level detached cryptographic signature (`.sig`, `.asc`, `.minisig`, `.p7s`). |
 | `DIST-010` | Medium/High | CWE-693 / CWE-489 | Packaged Windows PE binary (`.exe`/product `.pyd`) missing ASLR, DEP, High-Entropy VA, or Control Flow Guard (`CFG`), or leaking a CodeView `RSDS` PDB path. |
-| `DIST-011` | Low/High | CWE-540 / CWE-538 | Uncompiled Python type stub (`.pyi`) shipped for a product package or build-machine user profile paths embedded inside a native product binary. |
+| `DIST-011` | High | CWE-540 | Uncompiled Python type stub (`.pyi`) shipped for a product package. |
+| `DIST-012` | Low | CWE-538 | Packaged native binary (stream-scanned across >32 MiB extensions) embeds build-machine user profile paths. |
+| `DIST-013` | Medium/High | CWE-656 | Embedded PyInstaller CArchive carries declared product modules (`HIGH`) or oversized extractable entry-script bytecode >4 KiB (`MEDIUM`). |
+| `DIST-014` | Low | CWE-345 | Root packaged Windows executable (`.exe`) lacks an OS Authenticode signature (`IMAGE_DIRECTORY_ENTRY_SECURITY` empty). |
+| `DIST-015` | Low | CWE-200 | Build protection blueprint metadata (`protection.json` / `hardening-report.json`) shipped inside end-user `dist/`. |
 
 The dist secret scan reads text, bundle, sourcemap, `.pem`, `.asar`, and credential files (`.npmrc`, `.pypirc`, `.netrc`, `.git-credentials`) in 1 MiB overlapping chunks, decoding UTF-16-LE at both byte alignments.

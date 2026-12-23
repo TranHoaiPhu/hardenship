@@ -161,3 +161,53 @@ test("detects unguarded env auth overrides, Nuitka anti-RE gaps, missing host gu
     assert.ok(ids.has("RT-006"), "expected RT-006 for desktop WebView missing debug-env strip and session token");
   });
 });
+
+test("recognizes Vite 8 Rolldown drop flags, pinned TLS adapters, Python docstrings, and spec optimize=2", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(
+      path.join(dir, "vite.config.ts"),
+      "export default { build: { sourcemap: false, rolldownOptions: { output: { minify: { compress: { dropConsole: true, dropDebugger: true } } } } } };\n",
+    );
+    fs.writeFileSync(
+      path.join(dir, "pinned.py"),
+      [
+        '"""Never pass verify=False without pinning; run nuitka --standalone for release."""',
+        "class PinnedAdapter:",
+        "    def init_poolmanager(self, *a, **k):",
+        "        k['assert_fingerprint'] = 'aa' * 32",
+        "        return k",
+        "def make():",
+        "    s = Session()",
+        "    s.verify = False",
+        "    return s",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(dir, "dialog.py"),
+      [
+        "import webview",
+        "def show():",
+        "    window_module.allow_autoplay()",
+        "    webview.create_window('Setup', html='<p>ok</p>')",
+        "    webview.start(gui='edgechromium', debug=False)",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(dir, "app.spec"),
+      "a = Analysis(['run.py'], pathex=['compiled'], optimize=2)\n",
+    );
+
+    const report = scanSource(dir);
+    assert.equal(report.findings.length, 0, `unexpected findings: ${JSON.stringify(report.findings)}`);
+    assert.equal(report.score, 100);
+  });
+
+  withTempDir((dir) => {
+    fs.writeFileSync(
+      path.join(dir, "unoptimized.spec"),
+      "a = Analysis(['run.py'], pathex=['compiled'])\n",
+    );
+    const report = scanSource(dir);
+    assert.ok(report.findings.some((f) => f.ruleId === "PKG-010"), "expected PKG-010 for missing optimize=2");
+  });
+});
