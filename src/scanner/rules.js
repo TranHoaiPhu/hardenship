@@ -285,7 +285,7 @@ export const SOURCE_RULES = [
     mode: "file",
     check(content) {
       const overrideRe = new RegExp(
-        P("(?:os\\.environ\\.get|os\\.getenv|process\\.env\\[)\\s*\\(?\\s*[\"'][A-Z0-9_]*(?:DEV_NTIDS|ADMIN_NTIDS|SKIP_AUTH|DISABLE_AUTH|BYPASS_AUTH|ALLOW_DEBUGGER|JENKINS_NTID|NO_JENKINS|FAKE_USER|IMPERSONATE)[\"']"),
+        P("(?:os\\.environ\\.get|os\\.getenv|process\\.env\\[)\\s*\\(?\\s*[\"'][A-Z0-9_]*(?:DEV_NTIDS|ADMIN_NTIDS|SKIP_AUTH|DISABLE_AUTH|BYPASS_AUTH|AUTH_MODE|LOCAL_AUTH|OFFLINE_AUTH|ALLOW_DEBUGGER|JENKINS_NTID|NO_JENKINS|FAKE_USER|IMPERSONATE|SKIP_VERIFY|DISABLE_VERIFY|NO_VERIFY|DISABLE_INTEGRITY|DISABLE_PROTECT|SKIP_SEAL)[\"']"),
         "i",
       );
       const frozenGateRe = /\b(?:frozen|is_frozen|IS_PROD|NODE_ENV|production)\b/i;
@@ -295,7 +295,7 @@ export const SOURCE_RULES = [
         if (isCommentLine(lines[i]) || !overrideRe.test(lines[i])) {
           continue;
         }
-        const windowText = lines.slice(Math.max(0, i - 2), Math.min(lines.length, i + 2)).join("\n");
+        const windowText = lines.slice(Math.max(0, i - 4), Math.min(lines.length, i + 2)).join("\n");
         if (!frozenGateRe.test(windowText)) {
           hits.push({
             line: i + 1,

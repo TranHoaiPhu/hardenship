@@ -209,15 +209,30 @@ test("SARIF output satisfies GitHub code scanning location and rule contracts", 
 
 test("hardening plan and threat model account for every finding", () => {
   withTempDir((dir) => {
-    write(dir, "db.py", 'cur.execute(f"SELECT * FROM t WHERE id={uid}")\nh = hashlib.md5(password)\n');
+    write(
+      dir,
+      "db.py",
+      [
+        "import os, hashlib, webview",
+        'cur.execute(f"SELECT * FROM t WHERE id={uid}")',
+        "h = hashlib.md5(password)",
+        'mode = os.getenv("APP_AUTH_MODE", "local")',
+        "webview.start()",
+      ].join("\n"),
+    );
     const scan = scanSource(dir);
-    assert.deepEqual(scan.findings.map((f) => f.ruleId).sort(), ["TB-009", "TB-010"]);
+    const scanIds = [...new Set(scan.findings.map((f) => f.ruleId))].sort();
+    assert.deepEqual(scanIds, ["RT-006", "TB-009", "TB-010", "TB-011"]);
     const plan = buildHardeningPlan(dir, { sourceReport: scan });
     const planned = new Set(plan.layers.flatMap((l) => l.findings.map((f) => f.ruleId)));
-    assert.ok(planned.has("TB-009") && planned.has("TB-010"));
+    for (const id of scanIds) {
+      assert.ok(planned.has(id), `plan missing ${id}`);
+    }
     const model = buildThreatModel(dir, { sourceReport: scan });
     const modeled = new Set(model.stride.flatMap((r) => r.findings.map((f) => f.ruleId)));
-    assert.ok(modeled.has("TB-009") && modeled.has("TB-010"));
+    for (const id of scanIds) {
+      assert.ok(modeled.has(id), `threat model missing ${id}`);
+    }
   });
 });
 

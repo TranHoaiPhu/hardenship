@@ -20,7 +20,7 @@ export function buildThreatModel(targetDir, options = {}) {
       category: "Spoofing",
       question: "Can an untrusted local process or client forge identity, roles, or update publisher authenticity?",
       evidenceFiles: surface.zones["auth-and-crypto"].files.slice(0, 10),
-      findings: byCategory(["TB-002", "TB-004", "TB-005", "DIST-009"]),
+      findings: byCategory(["TB-002", "TB-004", "TB-005", "TB-011", "DIST-009", "DIST-014"]),
       mitigations: [
         "Verify privileged roles on an authoritative backend and issue short-lived signed claims rather than local password hashes.",
         "Pin Ed25519 / OS code-signing public keys and remove unsigned manifest exemptions.",
@@ -31,7 +31,7 @@ export function buildThreatModel(targetDir, options = {}) {
       category: "Tampering",
       question: "Can shipped binaries, JS bundles, cached policies, or update archives be modified on disk or in transit?",
       evidenceFiles: surface.zones["packaging-and-build"].files.slice(0, 10),
-      findings: byCategory(["TB-003", "TB-004", "PKG-004", "PKG-006", "RT-003", "DIST-008", "DIST-009"]),
+      findings: byCategory(["TB-003", "TB-004", "PKG-004", "PKG-006", "PKG-009", "RT-003", "DIST-008", "DIST-009", "DIST-014"]),
       mitigations: [
         "Sign executables, native extensions, and installers with OS code signing plus RFC 3161 timestamps.",
         "Sign SHA-256 manifests and cached policy JSONs with Ed25519 and fail closed on verification errors.",
@@ -56,11 +56,12 @@ export function buildThreatModel(targetDir, options = {}) {
         ...surface.zones["client-ui"].files.slice(0, 5),
       ],
       findings: byCategory([
-        "SEC-001", "SEC-002", "SEC-003", "SEC-004",
+        "SEC-001", "SEC-002", "SEC-003", "SEC-004", "SEC-005",
         "TB-001", "TB-006", "TB-008", "TB-010",
-        "PKG-001", "PKG-003", "PKG-005",
+        "PKG-001", "PKG-003", "PKG-005", "PKG-008", "PKG-010",
         "RT-001", "RT-002", "RT-005",
         "DIST-001", "DIST-002", "DIST-003", "DIST-004", "DIST-006", "DIST-007",
+        "DIST-010", "DIST-011", "DIST-012", "DIST-013", "DIST-015",
       ]),
       mitigations: [
         "Move all static third-party API keys and tokens behind an authenticated server broker (zero embedded client secrets).",
@@ -82,7 +83,7 @@ export function buildThreatModel(targetDir, options = {}) {
       category: "Elevation of Privilege",
       question: "Can untrusted input reach dynamic code execution, shell commands, SQL strings, or unsandboxed renderer APIs?",
       evidenceFiles: surface.zones["api-and-ipc"].files.slice(0, 10),
-      findings: byCategory(["TB-007", "TB-009", "PKG-004", "RT-002"]),
+      findings: byCategory(["TB-007", "TB-009", "TB-011", "PKG-004", "RT-002", "RT-006"]),
       mitigations: [
         "Eliminate eval, new Function, unsafe pickle/yaml.load, shell=True, and string-interpolated SQL queries.",
         "Enforce Electron sandbox/contextIsolation/Fuses and strip inherited WebView2 remote-debugging arguments.",

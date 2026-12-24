@@ -221,8 +221,9 @@ pub fn build_hardening_plan(
         l3_actions.push("Set `docs_url=None, redoc_url=None, openapi_url=None` when running in packaged/production mode so OpenAPI schemas are not exposed.".into());
     }
     if has("webview") {
-        l3_actions.push("Clear inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER` before creating the WebView window in packaged builds.".into());
-        l3_actions.push("Serve bundled web assets from an integrity-verified in-memory archive instead of loose readable files on disk.".into());
+        l3_actions.push("Clear or block inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER`, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, and `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE` before creating the WebView window in packaged builds.".into());
+        l3_actions.push("Serve bundled web assets from an authenticated in-memory encrypted archive (e.g., AES-256-GCM bound to the pinned release public key with `Cache-Control: no-store`) instead of loose readable JS/CSS files on disk.".into());
+        l3_actions.push("When applying restrictive Windows process DACLs (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`VM_WRITE`/`CREATE_THREAD`), apply them strictly AFTER `pywebview`/`pythonnet` (`Python.Runtime.dll`) and `.NET CLR` initialization completes, and verify the packaged GUI executable opens its native window cleanly.".into());
     }
     if has("electron") {
         l1_actions.push("Enable ASAR packaging with integrity verification and configure Electron Fuses (`RunAsNode=false`, `EnableNodeCliInspectArguments=false`, `EnableEmbeddedAsarIntegrityValidation=true`, `OnlyLoadAppFromAsar=true`).".into());

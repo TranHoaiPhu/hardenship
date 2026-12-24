@@ -1,5 +1,5 @@
 TOOL_NAME = "hardenship"
-TOOL_VERSION = "1.2.0"
+TOOL_VERSION = "1.2.1"
 TOOL_URI = "https://github.com/TranHoaiPhu/hardenship"
 
 SEVERITY_ORDER = {

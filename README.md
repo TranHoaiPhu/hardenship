@@ -206,7 +206,7 @@ npx hardenship scan . --format sarif -o hardenship.sarif --fail-on high
 ### Example Output
 
 ```text
-HardenShip Source Security Scan v1.2.0
+HardenShip Source Security Scan v1.2.1
 Target: /workspace/my-desktop-app
 Detected stacks: fastapi, python, pyinstaller, vite
 Scanned 84 file(s) in 38ms
@@ -289,7 +289,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/TranHoaiPhu/hardenship
-    rev: v1.2.0
+    rev: v1.2.1
     hooks:
       - id: hardenship-scan
 ```

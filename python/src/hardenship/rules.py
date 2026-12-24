@@ -282,7 +282,7 @@ def _check_tb011(content: str, _rel: str, _ctx: dict[str, Any]) -> list[dict[str
             "(?:os\\.env",
             "iron\\.get|os\\.get",
             "env|process\\.env\\[)\\s*\\(?\\s*[\"'][A-Z0-9_]*",
-            "(?:DEV_NTIDS|ADMIN_NTIDS|SKIP_AUTH|DISABLE_AUTH|BYPASS_AUTH|ALLOW_DEBUGGER|JENKINS_NTID|NO_JENKINS|FAKE_USER|IMPERSONATE)[\"']",
+            "(?:DEV_NTIDS|ADMIN_NTIDS|SKIP_AUTH|DISABLE_AUTH|BYPASS_AUTH|AUTH_MODE|LOCAL_AUTH|OFFLINE_AUTH|ALLOW_DEBUGGER|JENKINS_NTID|NO_JENKINS|FAKE_USER|IMPERSONATE|SKIP_VERIFY|DISABLE_VERIFY|NO_VERIFY|DISABLE_INTEGRITY|DISABLE_PROTECT|SKIP_SEAL)[\"']",
         ),
         re.IGNORECASE,
     )
@@ -292,7 +292,7 @@ def _check_tb011(content: str, _rel: str, _ctx: dict[str, Any]) -> list[dict[str
     for idx, line in enumerate(lines):
         if is_comment_line(line) or not override_re.search(line):
             continue
-        window = "\n".join(lines[max(0, idx - 2) : min(len(lines), idx + 2)])
+        window = "\n".join(lines[max(0, idx - 4) : min(len(lines), idx + 2)])
         if not frozen_gate_re.search(window):
             hits.append({
                 "line": idx + 1,

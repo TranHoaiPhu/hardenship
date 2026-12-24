@@ -836,14 +836,21 @@ pub fn evaluate_source_rules(
             if is_comment_line(line) {
                 continue;
             }
+            let compact_line: String = line.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+            let plain_scheme = compact_line.contains(&["scheme", "='plain'"].concat())
+                || compact_line.contains(&["scheme", "=\"plain\""].concat())
+                || compact_line.contains(&["scheme", ":'plain'"].concat())
+                || compact_line.contains(&["scheme", ":\"plain\""].concat())
+                || compact_line.contains(&["'scheme'", ":'plain'"].concat())
+                || compact_line.contains(&["'scheme'", ":\"plain\""].concat())
+                || compact_line.contains(&["\"scheme\"", ":\"plain\""].concat())
+                || compact_line.contains(&["\"scheme\"", ":'plain'"].concat());
             let other = has_kv_flag(line, &rej_key, "false", false)
                 || has_kv_flag(line, &isv_key, "true", false)
                 || line.contains(&format!("{node_tls}=0"))
                 || line.contains(&format!("{node_tls}=\"0\""))
                 || line.contains(&format!("{node_tls}='0'"))
-                || line.contains(&["scheme", "='plain'"].concat())
-                || line.contains(&["scheme", "=\"plain\""].concat())
-                || line.contains(&["\"scheme\"", ": \"plain\""].concat());
+                || plain_scheme;
             let vfalse = has_kv_flag(line, &v_key, "False", false);
             if other {
                 push_finding(
@@ -1068,7 +1075,9 @@ pub fn evaluate_source_rules(
         ];
         const FLAGS: &[&str] = &[
             "dev_ntids", "admin_ntids", "skip_auth", "disable_auth", "bypass_auth",
-            "allow_debugger", "jenkins_ntid", "no_jenkins", "fake_user", "impersonate",
+            "auth_mode", "local_auth", "offline_auth", "allow_debugger", "jenkins_ntid",
+            "no_jenkins", "fake_user", "impersonate", "skip_verify", "disable_verify",
+            "no_verify", "disable_integrity", "disable_protect", "skip_seal",
         ];
         for (i, line) in lines.iter().enumerate() {
             if is_comment_line(line) {
@@ -1078,7 +1087,7 @@ pub fn evaluate_source_rules(
             if env_calls.iter().any(|c| low.contains(c.as_str()))
                 && FLAGS.iter().any(|f| low.contains(f))
             {
-                let start = i.saturating_sub(2);
+                let start = i.saturating_sub(4);
                 let end = (i + 2).min(lines.len());
                 let gated = lines[start..end].iter().any(|w| {
                     let wl = w.to_ascii_lowercase();

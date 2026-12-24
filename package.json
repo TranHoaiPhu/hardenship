@@ -1,6 +1,6 @@
 {
   "name": "hardenship",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "mcpName": "io.github.TranHoaiPhu/hardenship",
   "description": "Defensive source-code security scanner, release-artifact hygiene gate, and layered software hardening plugin for coding agents.",
   "type": "module",

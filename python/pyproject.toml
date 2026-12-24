@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hardenship"
-version = "1.2.0"
+version = "1.2.1"
 description = "Zero-dependency defensive SAST, UTF-8/UTF-16-LE secret scanner, dist/ release-artifact gate, STRIDE threat modeler, and stdio MCP server."
 readme = "README.md"
 requires-python = ">=3.10"

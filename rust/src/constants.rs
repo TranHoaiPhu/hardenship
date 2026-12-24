@@ -1,5 +1,5 @@
 pub const TOOL_NAME: &str = "hardenship";
-pub const TOOL_VERSION: &str = "1.2.0";
+pub const TOOL_VERSION: &str = "1.2.1";
 pub const TOOL_URI: &str = "https://github.com/TranHoaiPhu/hardenship";
 
 pub const MAX_SOURCE_FILE_BYTES: u64 = 2 * 1024 * 1024;

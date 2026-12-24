@@ -34,6 +34,8 @@ Verify each changed control directly:
 - **Disabled introspection**: assert production/frozen app returns `404` on `/docs`, `/api/docs`, and `/openapi.json`.
 - **Token transport**: assert API rejects `?k=` / `?token=` query parameters and accepts only the intended header or `HttpOnly` cookie.
 - **Fail-closed crypto & signatures**: run a unit test supplying a tampered or unsigned manifest/policy and assert refusal (non-empty error / exception / HTTP 403).
+- **Frozen auth-mode & host-import locks**: confirm setting dev override env vars (`*_AUTH_MODE=local`, `*_SKIP_AUTH`) has no effect in frozen builds, and an external `python -I` process cannot directly import compiled `.pyd` packages.
+- **Packaged desktop GUI & runtime-protection smoke gate**: for desktop apps (WebView2/`pywebview`, Electron, Tauri), never stop verification at headless HTTP `GET / -> 200`. Launch the real built executable, wait for a visible native GUI window (`HWND`), confirm it stays alive with zero startup crash logs (catching CLR/`pythonnet`/`Python.Runtime.dll` init failures caused by premature process DACL revocation), confirm post-init external `OpenProcess(PROCESS_VM_READ)` fails with `ERROR_ACCESS_DENIED` when DACL hardening is enabled, and verify the installer/updater can cleanly stop and upgrade a live hardened GUI instance.
 - **Secret redaction**: run a negative test injecting a synthetic high-entropy test token into a temporary fixture and confirm the scanner exits `1` without printing the token text.
 - **Full test suite**: run the project's own unit/build/smoke test suite to confirm hardening broke zero legitimate behavior.
 

@@ -19,6 +19,7 @@ Search the client codebase for:
 - Hardcoded password hashes or role allowlists evaluated locally (`TB-002`).
 - Unsigned cached policy JSON files or plaintext keystore fallbacks (`TB-003`, `TB-004`).
 - Session tokens serialized into URL query parameters (`TB-005`).
+- Unguarded dev/auth-mode environment overrides (`*_AUTH_MODE=local`, `*_SKIP_AUTH`, `*_DEV_NTIDS`, `*_DISABLE_INTEGRITY`) reachable in frozen/production builds (`TB-011`).
 
 Classify each item by required capability:
 

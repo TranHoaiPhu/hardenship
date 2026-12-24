@@ -141,7 +141,16 @@ test("detects unguarded env auth overrides, Nuitka anti-RE gaps, missing host gu
     fs.writeFileSync(path.join(dir, "mytool", "__init__.py"), '__version__ = "1.0"\n');
     fs.writeFileSync(
       path.join(dir, "mytool", "auth.py"),
-      'import os\ndef user(): return os.environ.get("MYTOOL_JENKINS_NTID", "")\n',
+      [
+        "import os, sys",
+        'def user(): return os.environ.get("MYTOOL_JENKINS_NTID", "")',
+        'def unguarded_mode(): return os.getenv("MYTOOL_AUTH_MODE", "local")',
+        "def guarded_mode():",
+        '    if getattr(sys, "frozen", False):',
+        '        return "ldap"',
+        '    # fallback for source checkouts',
+        '    return os.getenv("MYTOOL_AUTH_MODE", "local")',
+      ].join("\n"),
     );
     fs.writeFileSync(
       path.join(dir, "build_nuitka.py"),
@@ -154,8 +163,10 @@ test("detects unguarded env auth overrides, Nuitka anti-RE gaps, missing host gu
 
     const report = scanSource(dir);
     const ids = new Set(report.findings.map((f) => f.ruleId));
+    const tb11Lines = report.findings.filter((f) => f.ruleId === "TB-011").map((f) => f.line);
 
     assert.ok(ids.has("TB-011"), "expected TB-011 for unguarded env privilege override");
+    assert.deepEqual(tb11Lines, [2, 3], "expected TB-011 on unguarded lines only, not frozen-guarded line 8");
     assert.ok(ids.has("PKG-008"), "expected PKG-008 for Nuitka missing anti-RE flags");
     assert.ok(ids.has("PKG-009"), "expected PKG-009 for compiled package missing frozen-host guard");
     assert.ok(ids.has("RT-006"), "expected RT-006 for desktop WebView missing debug-env strip and session token");

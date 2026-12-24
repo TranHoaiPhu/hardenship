@@ -28,7 +28,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `TB-008` | High | CWE-942 | Wildcard CORS origin (`*`) combined with credentials enabled. |
 | `TB-009` | High | CWE-89 | Dynamic SQL query constructed via string interpolation or formatting. |
 | `TB-010` | Medium | CWE-327 | Weak cryptographic primitive (`AES-ECB` mode or `MD5`/`SHA-1` on passwords/secrets). |
-| `TB-011` | High | CWE-807 | Security-sensitive environment override (`*_DEV_NTIDS`, `*_SKIP_AUTH`, `*_JENKINS_NTID`, `*_ALLOW_DEBUGGER`) read without gating it off in frozen/production builds. |
+| `TB-011` | High | CWE-807 | Security-sensitive environment override (`*_DEV_NTIDS`, `*_SKIP_AUTH`, `*_AUTH_MODE`, `*_LOCAL_AUTH`, `*_DISABLE_INTEGRITY`, `*_JENKINS_NTID`, `*_ALLOW_DEBUGGER`) read without gating it off in frozen/production builds. |
 
 ## Build & Packaging Hardening (`PKG-*`)
 

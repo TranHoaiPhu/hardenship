@@ -188,7 +188,7 @@ fn parity_with_node_cli() {
     let dir = temp_dir("parity");
     fs::write(
         dir.join("svc.py"),
-        "import os, yaml\nx = os.environ.get(\"ALLOW_DEBUGGER\")\nyaml.load(data)\nrequests.get(\"https://example.invalid\", verify=False)\n",
+        "import os, sys, yaml\nx = os.environ.get(\"ALLOW_DEBUGGER\")\nm = os.getenv(\"APP_AUTH_MODE\", \"local\")\ndef safe_mode():\n    if getattr(sys, \"frozen\", False):\n        return \"ldap\"\n    return os.getenv(\"APP_AUTH_MODE\", \"local\")\ncfg = {'scheme': 'plain'}\nyaml.load(data)\nrequests.get(\"https://example.invalid\", verify=False)\n",
     )
     .unwrap();
     fs::write(dir.join("vite.config.ts"), "export default { build: { sourcemap: true } };\n").unwrap();

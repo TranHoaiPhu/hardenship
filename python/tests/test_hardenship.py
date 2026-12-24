@@ -171,8 +171,15 @@ class HardenShipPythonTests(unittest.TestCase):
         if not node:
             self.skipTest("node not installed")
         (self.tmp / "svc.py").write_text(
-            'import os, yaml\n'
+            'import os, sys, yaml\n'
             'x = os.environ.get("ALLOW_DEBUGGER")\n'
+            'm = os.getenv("APP_AUTH_MODE", "local")\n'
+            'def safe_mode():\n'
+            '    if getattr(sys, "frozen", False):\n'
+            '        return "ldap"\n'
+            '    return os.getenv("APP_AUTH_MODE", "local")\n'
+            'cfg = {"scheme": "plain"}\n'
+            "cfg2 = {'scheme': 'plain'}\n"
             'yaml.load(data)\n'
             'requests.get("https://example.invalid", verify=False)\n',
             encoding="utf-8",

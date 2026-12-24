@@ -47,10 +47,13 @@ def _stack_recommendations(stacks: list[str]) -> dict[str, list[str]]:
 
     if "webview" in stacks:
         recs["layer3"].append(
-            "Clear inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` and `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER` before creating the WebView window in packaged builds."
+            "Clear or block inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER`, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, and `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE` before creating the WebView window in packaged builds."
         )
         recs["layer3"].append(
-            "Serve bundled web assets from an integrity-verified in-memory archive instead of loose readable files on disk."
+            "Serve bundled web assets from an authenticated in-memory encrypted archive (e.g., AES-256-GCM bound to the pinned release public key with `Cache-Control: no-store`) instead of loose readable JS/CSS files on disk."
+        )
+        recs["layer3"].append(
+            "When applying restrictive Windows process DACLs (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`VM_WRITE`/`CREATE_THREAD`), apply them strictly AFTER `pywebview`/`pythonnet` (`Python.Runtime.dll`) and `.NET CLR` initialization completes, and verify the packaged GUI executable opens its native window cleanly."
         )
 
     if "electron" in stacks:

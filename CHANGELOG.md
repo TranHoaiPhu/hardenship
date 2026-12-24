@@ -2,6 +2,16 @@
 
 All notable changes to HardenShip are documented in this file.
 
+## [1.2.1] - 2026-12-24
+
+### Fixed
+- Synced Node.js `buildThreatModel` STRIDE rule mappings (`TB-011`, `SEC-005`, `PKG-008`..`PKG-010`, `RT-006`, `DIST-010`..`DIST-015`) to match Python and Rust parity.
+- Fixed Rust `TB-003` plaintext-scheme detection to match single-quoted dictionary keys (`{'scheme': 'plain'}`) identically to Node.js and Python.
+
+### Changed
+- Expanded `TB-011` across Node.js, Python, and Rust to detect unguarded `*_AUTH_MODE`, `*_LOCAL_AUTH`, `*_OFFLINE_AUTH`, `*_SKIP_VERIFY`, `*_DISABLE_VERIFY`, `*_NO_VERIFY`, `*_DISABLE_INTEGRITY`, `*_DISABLE_PROTECT`, and `*_SKIP_SEAL` environment overrides, while widening frozen-guard lookback to support multi-line early-return checks.
+- Strengthened `hardenship-verify`, `hardenship-plan`, `hardenship-trust-boundary`, `runtime-ipc-reviewer`, `rules/AGENTS.md`, and stack planners with packaged desktop GUI window verification gates, Windows process DACL vs `.NET CLR`/`pythonnet` initialization ordering (`SetSecurityInfo` after CLR/WebView2 init), updater-compatible `PROCESS_QUERY_LIMITED_INFORMATION` masks, encrypted in-memory UI asset vaults, and WebView2 runtime-override env blocking (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE`).
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
