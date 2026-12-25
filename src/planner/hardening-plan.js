@@ -43,7 +43,7 @@ function stackRecommendations(stacks) {
     recs.layer3.push(
       "Clear or block inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER`, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, and `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE` before creating the WebView window in packaged builds.",
       "Serve bundled web assets from an authenticated in-memory encrypted archive (e.g., AES-256-GCM bound to the pinned release public key with `Cache-Control: no-store`) instead of loose readable JS/CSS files on disk.",
-      "When applying restrictive Windows process DACLs (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`VM_WRITE`/`CREATE_THREAD`), apply them strictly AFTER `pywebview`/`pythonnet` (`Python.Runtime.dll`) and `.NET CLR` initialization completes, and verify the packaged GUI executable opens its native window cleanly."
+      "Avoid invasive Windows process DACL restrictions (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`PROCESS_DUP_HANDLE`) and kernel thread anti-debug hooks (`ThreadHideFromDebugger`) on CLR/`pythonnet`/multi-process desktop apps — they crash `Python.Runtime.dll` init and `multiprocessing.spawn` (`WinError 5`); verify the packaged GUI opens cleanly, child-worker handle duplication (`OpenProcess(SYNCHRONIZE | PROCESS_DUP_HANDLE)`) succeeds, and periodic full-tree integrity re-hashing is throttled (`>= 15 min`)."
     );
   }
 
@@ -122,7 +122,7 @@ export function buildHardeningPlan(targetDir, options = {}) {
     layer0: allFindings.filter((f) => f.category === "secrets" || ["TB-001", "TB-002", "TB-008", "TB-011"].includes(f.ruleId)),
     layer1: allFindings.filter((f) => f.category === "packaging"),
     layer2: allFindings.filter((f) => f.category === "integrity" || ["TB-003", "TB-004", "TB-010", "PKG-006", "PKG-009"].includes(f.ruleId)),
-    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007", "TB-009", "RT-006"].includes(f.ruleId)),
+    layer3: allFindings.filter((f) => f.category === "runtime" || ["TB-005", "TB-006", "TB-007", "TB-009", "RT-006", "RT-007"].includes(f.ruleId)),
     layer4: [],
   };
   // Every finding must land in at least one layer; unmapped rules default to runtime hardening.

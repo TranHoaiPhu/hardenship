@@ -88,7 +88,7 @@ def build_threat_model(
             "category": "Denial of Service",
             "question": "Can malformed inputs, untrusted archives, or missing lockfiles break startup, builds, or availability?",
             "evidenceFiles": surf["zones"]["api-and-ipc"]["files"][:10],
-            "findings": by_cat(("RT-003", "PKG-007")),
+            "findings": by_cat(("RT-003", "RT-007", "PKG-007")),
             "mitigations": [
                 "Enforce bounded input sizes, strict schema validation, and explicit timeouts on external tool/network calls.",
                 "Commit lockfiles and pin CI actions/container digests for reproducible, tamper-resistant builds.",

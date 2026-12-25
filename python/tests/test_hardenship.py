@@ -79,6 +79,8 @@ class HardenShipPythonTests(unittest.TestCase):
                 'requests.get("https://example.invalid", verify=False)',
                 'dev = os.environ.get("SKIP_AUTH")',
                 "webview.start()",
+                "proc = kernel32.GetCurrentProcess()",
+                "advapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)",
             ]),
             encoding="utf-8",
         )
@@ -91,7 +93,7 @@ class HardenShipPythonTests(unittest.TestCase):
 
         report = scan_source(self.tmp)
         rule_ids = {f["ruleId"] for f in report["findings"]}
-        for expected in ("SEC-001", "SEC-005", "TB-003", "TB-011", "PKG-001", "PKG-003", "PKG-008", "PKG-009", "PKG-010", "RT-006"):
+        for expected in ("SEC-001", "SEC-005", "TB-003", "TB-011", "PKG-001", "PKG-003", "PKG-008", "PKG-009", "PKG-010", "RT-006", "RT-007"):
             self.assertIn(expected, rule_ids)
 
         serialized = json.dumps(report)
@@ -181,7 +183,11 @@ class HardenShipPythonTests(unittest.TestCase):
             'cfg = {"scheme": "plain"}\n'
             "cfg2 = {'scheme': 'plain'}\n"
             'yaml.load(data)\n'
-            'requests.get("https://example.invalid", verify=False)\n',
+            'requests.get("https://example.invalid", verify=False)\n'
+            'proc = kernel32.GetCurrentProcess()\n'
+            'advapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)\n'
+            'kernel32.GetThreadContext(kernel32.GetCurrentThread(), ctx)\n'
+            'ntdll.NtSetInformationThread(kernel32.GetCurrentThread(), 0x11, None, 0)\n',
             encoding="utf-8",
         )
         (self.tmp / "vite.config.ts").write_text("export default { build: { sourcemap: true } };\n", encoding="utf-8")

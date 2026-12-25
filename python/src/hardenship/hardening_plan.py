@@ -53,7 +53,7 @@ def _stack_recommendations(stacks: list[str]) -> dict[str, list[str]]:
             "Serve bundled web assets from an authenticated in-memory encrypted archive (e.g., AES-256-GCM bound to the pinned release public key with `Cache-Control: no-store`) instead of loose readable JS/CSS files on disk."
         )
         recs["layer3"].append(
-            "When applying restrictive Windows process DACLs (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`VM_WRITE`/`CREATE_THREAD`), apply them strictly AFTER `pywebview`/`pythonnet` (`Python.Runtime.dll`) and `.NET CLR` initialization completes, and verify the packaged GUI executable opens its native window cleanly."
+            "Avoid invasive Windows process DACL restrictions (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`PROCESS_DUP_HANDLE`) and kernel thread anti-debug hooks (`ThreadHideFromDebugger`) on CLR/`pythonnet`/multi-process desktop apps — they crash `Python.Runtime.dll` init and `multiprocessing.spawn` (`WinError 5`); verify the packaged GUI opens cleanly, child-worker handle duplication (`OpenProcess(SYNCHRONIZE | PROCESS_DUP_HANDLE)`) succeeds, and periodic full-tree integrity re-hashing is throttled (`>= 15 min`)."
         )
 
     if "electron" in stacks:
@@ -126,7 +126,7 @@ def build_hardening_plan(
         "layer0": [f for f in all_findings if f["category"] == "secrets" or f["ruleId"] in ("TB-001", "TB-002", "TB-008", "TB-011")],
         "layer1": [f for f in all_findings if f["category"] == "packaging"],
         "layer2": [f for f in all_findings if f["category"] == "integrity" or f["ruleId"] in ("TB-003", "TB-004", "TB-010", "PKG-006", "PKG-009")],
-        "layer3": [f for f in all_findings if f["category"] == "runtime" or f["ruleId"] in ("TB-005", "TB-006", "TB-007", "TB-009", "RT-006")],
+        "layer3": [f for f in all_findings if f["category"] == "runtime" or f["ruleId"] in ("TB-005", "TB-006", "TB-007", "TB-009", "RT-006", "RT-007")],
         "layer4": [],
     }
     placed = {id(item) for bucket in by_layer.values() for item in bucket}

@@ -143,7 +143,7 @@ pub fn build_threat_model(
             category: "Denial of Service".into(),
             question: "Can malformed inputs, untrusted archives, or missing lockfiles break startup, builds, or availability?".into(),
             evidence_files: zfiles("api-and-ipc", 10),
-            findings: by_ids(&all_findings, &["RT-003", "PKG-007"]),
+            findings: by_ids(&all_findings, &["RT-003", "RT-007", "PKG-007"]),
             mitigations: vec![
                 "Enforce bounded input sizes, strict schema validation, and explicit timeouts on external tool/network calls.".into(),
                 "Commit lockfiles and pin CI actions/container digests for reproducible, tamper-resistant builds.".into(),
@@ -223,7 +223,7 @@ pub fn build_hardening_plan(
     if has("webview") {
         l3_actions.push("Clear or block inherited `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, `WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER`, `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, and `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE` before creating the WebView window in packaged builds.".into());
         l3_actions.push("Serve bundled web assets from an authenticated in-memory encrypted archive (e.g., AES-256-GCM bound to the pinned release public key with `Cache-Control: no-store`) instead of loose readable JS/CSS files on disk.".into());
-        l3_actions.push("When applying restrictive Windows process DACLs (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`VM_WRITE`/`CREATE_THREAD`), apply them strictly AFTER `pywebview`/`pythonnet` (`Python.Runtime.dll`) and `.NET CLR` initialization completes, and verify the packaged GUI executable opens its native window cleanly.".into());
+        l3_actions.push("Avoid invasive Windows process DACL restrictions (`SetSecurityInfo` revoking `PROCESS_VM_READ`/`PROCESS_DUP_HANDLE`) and kernel thread anti-debug hooks (`ThreadHideFromDebugger`) on CLR/`pythonnet`/multi-process desktop apps — they crash `Python.Runtime.dll` init and `multiprocessing.spawn` (`WinError 5`); verify the packaged GUI opens cleanly, child-worker handle duplication (`OpenProcess(SYNCHRONIZE | PROCESS_DUP_HANDLE)`) succeeds, and periodic full-tree integrity re-hashing is throttled (`>= 15 min`).".into());
     }
     if has("electron") {
         l1_actions.push("Enable ASAR packaging with integrity verification and configure Electron Fuses (`RunAsNode=false`, `EnableNodeCliInspectArguments=false`, `EnableEmbeddedAsarIntegrityValidation=true`, `OnlyLoadAppFromAsar=true`).".into());
@@ -270,7 +270,7 @@ pub fn build_hardening_plan(
             l2.push(f.clone());
             placed = true;
         }
-        if f.category == "runtime" || matches!(f.rule_id.as_str(), "TB-005" | "TB-006" | "TB-007" | "TB-009" | "RT-006") {
+        if f.category == "runtime" || matches!(f.rule_id.as_str(), "TB-005" | "TB-006" | "TB-007" | "TB-009" | "RT-006" | "RT-007") {
             l3.push(f.clone());
             placed = true;
         }

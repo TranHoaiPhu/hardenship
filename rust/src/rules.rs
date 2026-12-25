@@ -72,6 +72,7 @@ pub fn rules_catalog() -> Vec<CatalogEntry> {
         CatalogEntry { id: "RT-003", severity: "high", category: "runtime", cwe: "CWE-22", title: "Archive extraction without explicit path-traversal validation" },
         CatalogEntry { id: "RT-005", severity: "medium", category: "runtime", cwe: "CWE-209", title: "Raw exception stack trace returned in HTTP response body" },
         CatalogEntry { id: "RT-006", severity: "medium", category: "runtime", cwe: "CWE-306", title: "Desktop WebView launcher missing remote-debugging env sanitization or per-session IPC token" },
+        CatalogEntry { id: "RT-007", severity: "medium", category: "runtime", cwe: "CWE-703", title: "Invasive Windows process DACL restriction or unsafe anti-debug kernel call" },
         CatalogEntry { id: "SEC-004", severity: "low", category: "secrets", cwe: "CWE-538", title: "Machine-specific user profile path hardcoded in repository" },
     ]
 }
@@ -518,6 +519,14 @@ fn is_hex64_literal(content: &str) -> bool {
     false
 }
 
+fn slice_prefix_bytes(s: &str, max_bytes: usize) -> &str {
+    let mut end = max_bytes.min(s.len());
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
 fn has_user_profile_path(line: &str) -> bool {
     let win_pat = [":\\", "User", "s\\"].concat();
     let win_pat_d = [":\\\\", "User", "s\\\\"].concat();
@@ -539,15 +548,15 @@ fn has_user_profile_path(line: &str) -> bool {
             let mut prefix_len = 0usize;
             if bytes[i].is_ascii_alphabetic() {
                 for wp in [&win_pat_d, &win_pat, &win_pat_s] {
-                    if line[i + 1..].starts_with(wp.as_str()) {
+                    if bytes[i + 1..].starts_with(wp.as_bytes()) {
                         prefix_len = 1 + wp.len();
                         break;
                     }
                 }
             }
-            if prefix_len == 0 && line[i..].starts_with(mac_pat.as_str()) {
+            if prefix_len == 0 && bytes[i..].starts_with(mac_pat.as_bytes()) {
                 prefix_len = mac_pat.len();
-            } else if prefix_len == 0 && line[i..].starts_with(lin_pat.as_str()) {
+            } else if prefix_len == 0 && bytes[i..].starts_with(lin_pat.as_bytes()) {
                 prefix_len = lin_pat.len();
             }
             if prefix_len > 0 {
@@ -560,7 +569,7 @@ fn has_user_profile_path(line: &str) -> bool {
                     end += 1;
                 }
                 if end - start >= 2 {
-                    let user = line[start..end].to_ascii_lowercase();
+                    let user = String::from_utf8_lossy(&bytes[start..end]).to_ascii_lowercase();
                     if !PLACEHOLDERS.contains(&user.as_str()) {
                         return true;
                     }
@@ -592,8 +601,9 @@ fn has_sql_interpolation(line: &str) -> bool {
                     return true;
                 }
             } else if ab.first() == Some(&b'`') {
-                let end = after[1..].find('`').unwrap_or(after.len() - 1).min(400);
-                let body = &after[1..1 + end];
+                let tail = &after[1..];
+                let end = tail.find('`').unwrap_or(tail.len()).min(400);
+                let body = slice_prefix_bytes(tail, end);
                 let low = body.to_ascii_lowercase();
                 if body.contains("${")
                     && VERBS.iter().any(|v| {
@@ -649,7 +659,7 @@ fn is_unsafe_yaml_load(line: &str) -> bool {
         if left_ok {
             let after = &line[abs + needle.len()..];
             let end = after.find(')').unwrap_or(after.len()).min(400);
-            let args = &after[..end];
+            let args = slice_prefix_bytes(after, end);
             let safe = args.contains("SafeLoader")
                 || args.contains("CSafeLoader")
                 || args.contains("BaseLoader")
@@ -1331,7 +1341,7 @@ pub fn evaluate_source_rules(
     if ext == ".dockerfile" || base == "dockerfile" || base.starts_with("dockerfile.") {
         for (i, line) in lines.iter().enumerate() {
             let t = line.trim_start();
-            if t.len() > 5 && t[..5].eq_ignore_ascii_case("FROM ") {
+            if t.len() > 5 && t.as_bytes()[..5].eq_ignore_ascii_case(b"FROM ") {
                 let img = t[5..].split_whitespace().next().unwrap_or("");
                 if img.to_ascii_lowercase().ends_with(":latest") {
                     push_finding(
@@ -1542,7 +1552,7 @@ pub fn evaluate_source_rules(
             if let Some(pos) = content.find(&format!("{wv_start}(")) {
                 let after = &content[pos + wv_start.len() + 1..];
                 let end = after.find(')').unwrap_or(after.len()).min(200);
-                if has_kv_flag(&after[..end], &["deb", "ug"].concat(), "True", false) {
+                if has_kv_flag(slice_prefix_bytes(after, end), &["deb", "ug"].concat(), "True", false) {
                     push_finding(
                         &mut findings, "RT-006",
                         "Desktop WebView launcher missing remote-debugging env sanitization or per-session IPC token",
@@ -1572,7 +1582,8 @@ pub fn evaluate_source_rules(
                 && content.find(&format!("{wv_win}(")).is_some_and(|p| {
                     let after = &content[p + wv_win.len() + 1..];
                     let end = after.find(')').unwrap_or(after.len()).min(300);
-                    after[..end].contains("html=") || after[..end].contains("html =")
+                    let window_args = slice_prefix_bytes(after, end);
+                    window_args.contains("html=") || window_args.contains("html =")
                 });
             let has_token = content.contains("session_token")
                 || content.contains("token_urlsafe")
@@ -1584,6 +1595,82 @@ pub fn evaluate_source_rules(
                     "runtime", "medium", "CWE-306", "A07:2021", line,
                     "Desktop WebView launcher starts a local API without minting a per-session IPC token.".into(),
                     "Force `webview.start(..., debug=False)`, strip inherited `--remote-debugging-port/--remote-debugging-pipe` from `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and mint a random per-launch session token validated via header or HttpOnly cookie.",
+                );
+            }
+        }
+    }
+
+    // RT-007
+    if has_ext(&ext, &[".py", ".cs", ".cpp", ".c", ".rs", ".go"]) {
+        let active_lines: Vec<(usize, &str)> = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| !is_comment_line(l))
+            .map(|(i, l)| (i + 1, *l))
+            .collect();
+        if !active_lines.is_empty() {
+            let active_text = active_lines
+                .iter()
+                .map(|(_, l)| *l)
+                .collect::<Vec<&str>>()
+                .join("\n");
+            let active_low = active_text.to_ascii_lowercase();
+            let rt7_title = "Invasive Windows process DACL restriction or unsafe anti-debug kernel call";
+            let rt7_rem = "Remove invasive Windows process DACL restrictions and kernel anti-debug thread hooks from CLR/WebView/multi-process desktop apps. Prefer native AOT compilation, signed SHA-256 manifests, loopback per-session tokens, and Authenticode signing; if a native-only app explicitly opts into DACL hardening, preserve PROCESS_DUP_HANDLE (0x0040) and PROCESS_QUERY_LIMITED_INFORMATION (0x1000), apply strictly after runtime init, and smoke-test live GUI + child-worker spawn + updater shutdown.";
+
+            let ssi = ["SetSecurity", "Info"].concat();
+            let skos = ["SetKernelObject", "Security"].concat();
+            let dacl_ctx = active_text.contains(&["GetCurrent", "Process"].concat())
+                || active_text.contains(&["SE_KERNEL_", "OBJECT"].concat())
+                || active_text.contains(&["DACL_SECURITY_", "INFORMATION"].concat())
+                || active_text.contains(&["GetSecurityDescriptor", "Dacl"].concat())
+                || active_low.contains("0x80000004")
+                || active_low.contains("0x00101401");
+            if dacl_ctx {
+                if let Some((line_no, _)) = active_lines
+                    .iter()
+                    .find(|(_, l)| has_call(l, &ssi) || has_call(l, &skos))
+                {
+                    push_finding(
+                        &mut findings, "RT-007", rt7_title,
+                        "runtime", "medium", "CWE-703", "A04:2021", *line_no,
+                        "Restricting the current Windows process DACL via SetSecurityInfo / SetKernelObjectSecurity risks crashing .NET CLR/pythonnet initialization (PROCESS_VM_READ) and breaking multiprocessing/child-worker handle duplication with WinError 5 (PROCESS_DUP_HANDLE).".into(),
+                        rt7_rem,
+                    );
+                }
+            }
+
+            let gtc = ["GetThread", "Context"].concat();
+            let gct = ["GetCurrent", "Thread"].concat();
+            if let Some((line_no, _)) = active_lines
+                .iter()
+                .find(|(_, l)| has_call(l, &gtc) && has_call(l, &gct))
+            {
+                push_finding(
+                    &mut findings, "RT-007", rt7_title,
+                    "runtime", "medium", "CWE-703", "A04:2021", *line_no,
+                    "Calling GetThreadContext on the running current thread via GetCurrentThread is undefined behavior per Win32 docs and risks corporate EDR false positives.".into(),
+                    rt7_rem,
+                );
+            }
+
+            let ntsit = ["NtSetInformation", "Thread"].concat();
+            let hide_flag = ["ThreadHide", "FromDebugger"].concat();
+            if let Some((line_no, _)) = active_lines.iter().find(|(_, l)| {
+                if !has_call(l, &ntsit) {
+                    return false;
+                }
+                let ll = l.to_ascii_lowercase();
+                if ll.contains("0x11") || l.contains(&hide_flag) {
+                    return true;
+                }
+                l.split(',').skip(1).any(|seg| seg.trim() == "17")
+            }) {
+                push_finding(
+                    &mut findings, "RT-007", rt7_title,
+                    "runtime", "medium", "CWE-703", "A04:2021", *line_no,
+                    "Calling NtSetInformationThread with ThreadHideFromDebugger (0x11) sets an irreversible kernel thread flag that degrades crash diagnostics and risks stability issues on managed CLR/WebView desktop apps.".into(),
+                    rt7_rem,
                 );
             }
         }

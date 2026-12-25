@@ -218,11 +218,13 @@ test("hardening plan and threat model account for every finding", () => {
         "h = hashlib.md5(password)",
         'mode = os.getenv("APP_AUTH_MODE", "local")',
         "webview.start()",
+        "proc = kernel32.GetCurrentProcess()",
+        "advapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)",
       ].join("\n"),
     );
     const scan = scanSource(dir);
     const scanIds = [...new Set(scan.findings.map((f) => f.ruleId))].sort();
-    assert.deepEqual(scanIds, ["RT-006", "TB-009", "TB-010", "TB-011"]);
+    assert.deepEqual(scanIds, ["RT-006", "RT-007", "TB-009", "TB-010", "TB-011"]);
     const plan = buildHardeningPlan(dir, { sourceReport: scan });
     const planned = new Set(plan.layers.flatMap((l) => l.findings.map((f) => f.ruleId)));
     for (const id of scanIds) {

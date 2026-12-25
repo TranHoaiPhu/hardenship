@@ -222,3 +222,41 @@ test("recognizes Vite 8 Rolldown drop flags, pinned TLS adapters, Python docstri
     assert.ok(report.findings.some((f) => f.ruleId === "PKG-010"), "expected PKG-010 for missing optimize=2");
   });
 });
+
+test("detects RT-007 invasive Windows process DACL and unsafe thread anti-debug calls without false positives", () => {
+  withTempDir((dir) => {
+    fs.writeFileSync(
+      path.join(dir, "win_protect.py"),
+      [
+        "import ctypes",
+        "def lock_down(advapi32, kernel32, ntdll, dacl, ctx):",
+        "    proc = kernel32.GetCurrentProcess()",
+        "    advapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)",
+        "    kernel32.GetThreadContext(kernel32.GetCurrentThread(), ctx)",
+        "    ntdll.NtSetInformationThread(kernel32.GetCurrentThread(), 0x11, None, 0)",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(dir, "safe_acl.py"),
+      [
+        '"""Avoid SetSecurityInfo(GetCurrentProcess()) in desktop apps."""',
+        "# advapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)",
+        "def set_file_acl(advapi32, file_handle, dacl):",
+        "    return advapi32.SetSecurityInfo(file_handle, 1, 4, None, None, dacl, None)",
+        "def inspect_suspended_thread(kernel32, suspended_handle, ctx):",
+        "    return kernel32.GetThreadContext(suspended_handle, ctx)",
+      ].join("\n"),
+    );
+
+    const report = scanSource(dir);
+    const rt7 = report.findings.filter((f) => f.ruleId === "RT-007");
+    assert.deepEqual(
+      rt7.map((f) => [f.file, f.line]),
+      [
+        ["win_protect.py", 4],
+        ["win_protect.py", 5],
+        ["win_protect.py", 6],
+      ],
+    );
+  });
+});

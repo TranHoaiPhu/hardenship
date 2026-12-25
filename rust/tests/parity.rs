@@ -96,7 +96,7 @@ fn source_rules_and_redaction() {
     fs::write(
         dir.join("app.py"),
         format!(
-            "import os, requests, webview\ntoken = \"{secret}\"\nenrollment_key = \"{enroll}\"\nrequests.get(\"https://example.invalid\", verify=False)\ndev = os.environ.get(\"SKIP_AUTH\")\nwebview.start()\n"
+            "import os, requests, webview\ntoken = \"{secret}\"\nenrollment_key = \"{enroll}\"\nrequests.get(\"https://example.invalid\", verify=False)\ndev = os.environ.get(\"SKIP_AUTH\")\nwebview.start()\nproc = kernel32.GetCurrentProcess()\nadvapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)\n"
         ),
     )
     .unwrap();
@@ -108,7 +108,7 @@ fn source_rules_and_redaction() {
 
     let report = scan_source(&dir, &[], false).unwrap();
     let ids: Vec<&str> = report.findings.iter().map(|f| f.rule_id.as_str()).collect();
-    for expected in ["SEC-001", "SEC-005", "TB-003", "TB-011", "PKG-001", "PKG-003", "PKG-008", "PKG-009", "PKG-010", "RT-006"] {
+    for expected in ["SEC-001", "SEC-005", "TB-003", "TB-011", "PKG-001", "PKG-003", "PKG-008", "PKG-009", "PKG-010", "RT-006", "RT-007"] {
         assert!(ids.contains(&expected), "Missing {expected} in {ids:?}");
     }
     let json = hardenship::formatters::report_to_json(&report).to_compact();
@@ -188,7 +188,7 @@ fn parity_with_node_cli() {
     let dir = temp_dir("parity");
     fs::write(
         dir.join("svc.py"),
-        "import os, sys, yaml\nx = os.environ.get(\"ALLOW_DEBUGGER\")\nm = os.getenv(\"APP_AUTH_MODE\", \"local\")\ndef safe_mode():\n    if getattr(sys, \"frozen\", False):\n        return \"ldap\"\n    return os.getenv(\"APP_AUTH_MODE\", \"local\")\ncfg = {'scheme': 'plain'}\nyaml.load(data)\nrequests.get(\"https://example.invalid\", verify=False)\n",
+        "import os, sys, yaml\n# Kiểm tra bảo mật — UTF-8 multibyte\nx = os.environ.get(\"ALLOW_DEBUGGER\")\nm = os.getenv(\"APP_AUTH_MODE\", \"local\")\ndef safe_mode():\n    if getattr(sys, \"frozen\", False):\n        return \"ldap\"\n    return os.getenv(\"APP_AUTH_MODE\", \"local\")\ncfg = {'scheme': 'plain'}\nyaml.load(data)\nrequests.get(\"https://example.invalid\", verify=False)\nproc = kernel32.GetCurrentProcess()\nadvapi32.SetSecurityInfo(proc, 6, 0x80000004, None, None, dacl, None)\nkernel32.GetThreadContext(kernel32.GetCurrentThread(), ctx)\nntdll.NtSetInformationThread(kernel32.GetCurrentThread(), 0x11, None, 0)\n",
     )
     .unwrap();
     fs::write(dir.join("vite.config.ts"), "export default { build: { sourcemap: true } };\n").unwrap();

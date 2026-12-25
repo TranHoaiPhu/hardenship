@@ -650,6 +650,82 @@ export const SOURCE_RULES = [
     remediation: "Force `webview.start(..., debug=False)`, strip inherited `--remote-debugging-port/--remote-debugging-pipe` from `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and mint a random per-launch session token validated via header or HttpOnly cookie.",
   },
   {
+    id: "RT-007",
+    title: "Invasive Windows process DACL restriction or unsafe anti-debug kernel call",
+    category: "runtime",
+    severity: "medium",
+    cwe: "CWE-703",
+    owasp: "A04:2021",
+    extensions: [".py", ".cs", ".cpp", ".c", ".rs", ".go"],
+    mode: "file",
+    check(content) {
+      const lines = content.split(/\r\n|\r|\n/);
+      const activeLines = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (!isCommentLine(lines[i])) {
+          activeLines.push({ line: i + 1, text: lines[i] });
+        }
+      }
+      if (activeLines.length === 0) {
+        return [];
+      }
+      const activeText = activeLines.map((x) => x.text).join("\n");
+      const activeLow = activeText.toLowerCase();
+      const hits = [];
+
+      const daclCallRx = new RegExp(P("\\b(?:SetSecurity", "Info|SetKernelObject", "Security)\\s*\\("));
+      const daclCtx =
+        activeText.includes(P("GetCurrent", "Process")) ||
+        activeText.includes(P("SE_KERNEL_", "OBJECT")) ||
+        activeText.includes(P("DACL_SECURITY_", "INFORMATION")) ||
+        activeText.includes(P("GetSecurityDescriptor", "Dacl")) ||
+        activeLow.includes("0x80000004") ||
+        activeLow.includes("0x00101401");
+      if (daclCtx) {
+        const hit = activeLines.find((x) => daclCallRx.test(x.text));
+        if (hit) {
+          hits.push({
+            line: hit.line,
+            detail:
+              "Restricting the current Windows process DACL via SetSecurityInfo / SetKernelObjectSecurity risks crashing .NET CLR/pythonnet initialization (PROCESS_VM_READ) and breaking multiprocessing/child-worker handle duplication with WinError 5 (PROCESS_DUP_HANDLE).",
+          });
+        }
+      }
+
+      const gtcRx = new RegExp(P("\\bGetThread", "Context\\s*\\("));
+      const gctRx = new RegExp(P("\\bGetCurrent", "Thread\\s*\\("));
+      const gtcHit = activeLines.find((x) => gtcRx.test(x.text) && gctRx.test(x.text));
+      if (gtcHit) {
+        hits.push({
+          line: gtcHit.line,
+          detail:
+            "Calling GetThreadContext on the running current thread via GetCurrentThread is undefined behavior per Win32 docs and risks corporate EDR false positives.",
+        });
+      }
+
+      const ntSitRx = new RegExp(P("\\bNtSetInformation", "Thread\\s*\\("));
+      const hideFlag = P("ThreadHide", "FromDebugger");
+      const ntSitHit = activeLines.find(
+        (x) =>
+          ntSitRx.test(x.text) &&
+          (x.text.toLowerCase().includes("0x11") ||
+            x.text.includes(hideFlag) ||
+            /,\s*17\s*,/.test(x.text))
+      );
+      if (ntSitHit) {
+        hits.push({
+          line: ntSitHit.line,
+          detail:
+            "Calling NtSetInformationThread with ThreadHideFromDebugger (0x11) sets an irreversible kernel thread flag that degrades crash diagnostics and risks stability issues on managed CLR/WebView desktop apps.",
+        });
+      }
+
+      return hits;
+    },
+    remediation:
+      "Remove invasive Windows process DACL restrictions and kernel anti-debug thread hooks from CLR/WebView/multi-process desktop apps. Prefer native AOT compilation, signed SHA-256 manifests, loopback per-session tokens, and Authenticode signing; if a native-only app explicitly opts into DACL hardening, preserve PROCESS_DUP_HANDLE (0x0040) and PROCESS_QUERY_LIMITED_INFORMATION (0x1000), apply strictly after runtime init, and smoke-test live GUI + child-worker spawn + updater shutdown.",
+  },
+  {
     id: "SEC-004",
     title: "Machine-specific user profile path hardcoded in repository",
     category: "secrets",

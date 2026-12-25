@@ -54,6 +54,7 @@ Matched secret values are **never** emitted in terminal, JSON, Markdown, or SARI
 | `RT-003` | High | CWE-22 | Python `tarfile`/`zipfile` `.extractall()` without path-traversal validation. |
 | `RT-005` | Medium | CWE-209 | Raw exception traceback/stack trace returned directly in an HTTP response body. |
 | `RT-006` | Medium | CWE-306 | Desktop WebView launcher (`webview.start`) missing `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` remote-debugging sanitization, missing per-session IPC token, or passing `debug=True`. |
+| `RT-007` | Medium | CWE-703 | Invasive Windows process DACL restriction (`SetSecurityInfo`/`SetKernelObjectSecurity` on current process), running-thread `GetThreadContext(GetCurrentThread())`, or irreversible `NtSetInformationThread(ThreadHideFromDebugger)` that crash `.NET CLR`/`pythonnet`, break `multiprocessing.spawn` (`WinError 5`), or trigger EDR false positives. |
 
 ## Release Artifact Hygiene Gate (`DIST-*`)
 

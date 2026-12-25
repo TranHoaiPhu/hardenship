@@ -459,6 +459,57 @@ def _check_rt006(content: str, _rel: str, _ctx: dict[str, Any]) -> list[dict[str
     return hits
 
 
+def _check_rt007(content: str, _rel: str, _ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    lines = re.split(r"\r\n|\r|\n", content)
+    active_lines = [(idx + 1, line) for idx, line in enumerate(lines) if not is_comment_line(line)]
+    if not active_lines:
+        return []
+    active_text = "\n".join(line for _, line in active_lines)
+    active_low = active_text.lower()
+    hits: list[dict[str, Any]] = []
+
+    dacl_call_re = re.compile(_p("\\b(?:SetSecurity", "Info|SetKernelObject", "Security)\\s*\\("))
+    dacl_ctx = (
+        _p("GetCurrent", "Process") in active_text
+        or _p("SE_KERNEL_", "OBJECT") in active_text
+        or _p("DACL_SECURITY_", "INFORMATION") in active_text
+        or _p("GetSecurityDescriptor", "Dacl") in active_text
+        or "0x80000004" in active_low
+        or "0x00101401" in active_low
+    )
+    if dacl_ctx:
+        for line_no, line in active_lines:
+            if dacl_call_re.search(line):
+                hits.append({
+                    "line": line_no,
+                    "detail": "Restricting the current Windows process DACL via SetSecurityInfo / SetKernelObjectSecurity risks crashing .NET CLR/pythonnet initialization (PROCESS_VM_READ) and breaking multiprocessing/child-worker handle duplication with WinError 5 (PROCESS_DUP_HANDLE).",
+                })
+                break
+
+    gtc_re = re.compile(_p("\\bGetThread", "Context\\s*\\("))
+    gct_re = re.compile(_p("\\bGetCurrent", "Thread\\s*\\("))
+    for line_no, line in active_lines:
+        if gtc_re.search(line) and gct_re.search(line):
+            hits.append({
+                "line": line_no,
+                "detail": "Calling GetThreadContext on the running current thread via GetCurrentThread is undefined behavior per Win32 docs and risks corporate EDR false positives.",
+            })
+            break
+
+    ntsit_re = re.compile(_p("\\bNtSetInformation", "Thread\\s*\\("))
+    hide_flag = _p("ThreadHide", "FromDebugger")
+    comma_17_re = re.compile(r",\s*17\s*,")
+    for line_no, line in active_lines:
+        if ntsit_re.search(line) and ("0x11" in line.lower() or hide_flag in line or comma_17_re.search(line)):
+            hits.append({
+                "line": line_no,
+                "detail": "Calling NtSetInformationThread with ThreadHideFromDebugger (0x11) sets an irreversible kernel thread flag that degrades crash diagnostics and risks stability issues on managed CLR/WebView desktop apps.",
+            })
+            break
+
+    return hits
+
+
 def _check_tb007(content: str, _rel: str, _ctx: dict[str, Any]) -> list[dict[str, Any]]:
     # Python `re` requires fixed-width lookbehinds, so check `def`/`function` prefixes explicitly.
     base_re = re.compile(
@@ -858,6 +909,18 @@ SOURCE_RULES: list[dict[str, Any]] = [
         "mode": "file",
         "check": _check_rt006,
         "remediation": "Force `webview.start(..., debug=False)`, strip inherited `--remote-debugging-port/--remote-debugging-pipe` from `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, and mint a random per-launch session token validated via header or HttpOnly cookie.",
+    },
+    {
+        "id": "RT-007",
+        "title": "Invasive Windows process DACL restriction or unsafe anti-debug kernel call",
+        "category": "runtime",
+        "severity": "medium",
+        "cwe": "CWE-703",
+        "owasp": "A04:2021",
+        "extensions": [".py", ".cs", ".cpp", ".c", ".rs", ".go"],
+        "mode": "file",
+        "check": _check_rt007,
+        "remediation": "Remove invasive Windows process DACL restrictions and kernel anti-debug thread hooks from CLR/WebView/multi-process desktop apps. Prefer native AOT compilation, signed SHA-256 manifests, loopback per-session tokens, and Authenticode signing; if a native-only app explicitly opts into DACL hardening, preserve PROCESS_DUP_HANDLE (0x0040) and PROCESS_QUERY_LIMITED_INFORMATION (0x1000), apply strictly after runtime init, and smoke-test live GUI + child-worker spawn + updater shutdown.",
     },
     {
         "id": "SEC-004",

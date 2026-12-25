@@ -73,7 +73,7 @@ export function buildThreatModel(targetDir, options = {}) {
       category: "Denial of Service",
       question: "Can malformed inputs, untrusted archives, or missing lockfiles break startup, builds, or availability?",
       evidenceFiles: surface.zones["api-and-ipc"].files.slice(0, 10),
-      findings: byCategory(["RT-003", "PKG-007"]),
+      findings: byCategory(["RT-003", "RT-007", "PKG-007"]),
       mitigations: [
         "Enforce bounded input sizes, strict schema validation, and explicit timeouts on external tool/network calls.",
         "Commit lockfiles and pin CI actions/container digests for reproducible, tamper-resistant builds.",
