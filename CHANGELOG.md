@@ -2,9 +2,11 @@
 
 All notable changes to HardenShip are documented in this file.
 
-## [1.2.1] - 2026-12-24
+## [1.2.1] - 2026-12-29
 
 ### Added
+- Text-only community directory bundle at `plugins/hardenship/` (skills, commands, and read-only reviewers).
+- `doctor` now checks that bundle against the directory portal's wording rules.
 - New cross-runtime rule `RT-007` (Node.js, Python, and Rust parity + STRIDE Denial-of-Service & Layer-3 plan mapping) flagging invasive Windows process DACL restrictions (`SetSecurityInfo`/`SetKernelObjectSecurity` on current process), running-thread `GetThreadContext(GetCurrentThread())`, and irreversible `NtSetInformationThread(ThreadHideFromDebugger)` calls that break `.NET CLR`/`pythonnet` init (`PROCESS_VM_READ`) and `multiprocessing.spawn` child workers (`PROCESS_DUP_HANDLE` -> `WinError 5`).
 
 ### Fixed
@@ -13,6 +15,7 @@ All notable changes to HardenShip are documented in this file.
 - Removed unsafe Windows process DACL (`0x00101401`) and kernel thread anti-debug recommendations from `rules/AGENTS.md`, `agents/runtime-ipc-reviewer.md`, `skills/hardenship-verify/SKILL.md`, `skills/hardenship-plan/references/stack-hardening-matrix.md`, and all three stack planners (Node.js, Python, Rust), replacing them with zero-friction desktop protections, child-worker `OpenProcess(SYNCHRONIZE | PROCESS_DUP_HANDLE)` smoke gates, and throttled periodic background integrity checks (`>= 15 min`).
 
 ### Changed
+- CLI entrypoint moved from `bin/hardenship.js` to `cli/hardenship.js`; the `hardenship` command name is unchanged.
 - Expanded `TB-011` across Node.js, Python, and Rust to detect unguarded `*_AUTH_MODE`, `*_LOCAL_AUTH`, `*_OFFLINE_AUTH`, `*_SKIP_VERIFY`, `*_DISABLE_VERIFY`, `*_NO_VERIFY`, `*_DISABLE_INTEGRITY`, `*_DISABLE_PROTECT`, and `*_SKIP_SEAL` environment overrides, while widening frozen-guard lookback to support multi-line early-return checks.
 - Strengthened `hardenship-verify`, `hardenship-plan`, `hardenship-trust-boundary`, `runtime-ipc-reviewer`, `rules/AGENTS.md`, and stack planners with packaged desktop GUI window + child-worker + updater smoke gates, encrypted in-memory UI asset vaults, and WebView2 runtime-override env blocking (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`, `WEBVIEW2_USER_DATA_FOLDER`, `WEBVIEW2_RELEASE_CHANNEL_PREFERENCE`).
 

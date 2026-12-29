@@ -6,11 +6,11 @@ Defensive source-code security audit, release-artifact hygiene review, STRIDE th
 
 Shipping desktop tools, command-line utilities, SDKs, or local-companion web applications fails in the same predictable ways:
 
-1. **Client-side secret custody and trust-boundary gaps** (embedded key material, local privilege hashes, unsigned update manifests, plaintext keystore fallbacks, or unguarded environment overrides).
+1. **Client-side secret custody and trust-boundary gaps** (embedded key material, local privilege hashes, unsigned update manifests, plaintext secret-storage fallbacks, or unguarded environment overrides).
 2. **Release-artifact exposure** (shipped sourcemaps, debug symbols, raw source files, uncompiled Python bytecode or type stubs, backups, version-control metadata, or unhardened native binaries).
 3. **Local runtime and IPC exposure** (loopback APIs bound to all interfaces, enabled production API docs or DevTools, session identifiers in URL query parameters, unsafe deserialization, or missing path-traversal checks).
 
-This plugin is 100% self-contained: pure Markdown workflows, slash commands, and read-only reviewer agents using Claude's built-in file reading and search tools plus the project's existing build and test runners.
+This plugin is 100% self-contained: pure Markdown workflows, slash commands, and read-only reviewers that use Claude's built-in file reading and search tools plus the project's existing build and test runners.
 
 ## Included Components
 
@@ -29,9 +29,9 @@ This plugin is 100% self-contained: pure Markdown workflows, slash commands, and
 - `/threat-model` — Build a codebase-grounded STRIDE threat model and trust-boundary map.
 - `/verify` — Verify implemented security fixes with fresh command evidence and before/after deltas.
 
-### Read-Only Reviewer Agents (5)
+### Read-Only Reviewers (5)
 - `security-auditor` — Defensive source and release-surface auditor with fresh context.
-- `trust-boundary-reviewer` — Reviews credential custody, authorization authority, cryptographic fail-closed paths, and anti-rollback controls.
+- `trust-boundary-reviewer` — Reviews secret custody, authorization authority, cryptographic fail-closed paths, and anti-rollback controls.
 - `packaging-supply-chain-reviewer` — Reviews compilation pipelines, release hygiene, symbol stripping, code signing, and CI gates.
 - `runtime-ipc-reviewer` — Reviews loopback APIs, renderer/WebView IPC bridges, token transport, deserializers, and error disclosure.
 - `hardening-architect` — Translates verified findings into sequenced 5-layer hardening roadmaps.
@@ -39,9 +39,9 @@ This plugin is 100% self-contained: pure Markdown workflows, slash commands, and
 ## Privacy & Scope
 
 - Runs entirely within the user's project workspace using built-in read and search tools.
-- Zero external packages, zero network requests, zero telemetry, zero credentials, and zero machine-wide modifications.
+- Zero external packages, zero network requests, zero telemetry, zero secrets required, and zero machine-wide modifications.
 - Never requests real secrets in chat and never prints raw matched secret literals.
-- No hooks, no bundled executables, and no local MCP server process are included.
+- Text only: nothing in this plugin runs on its own.
 
 ## License
 

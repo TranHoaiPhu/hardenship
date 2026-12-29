@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT, installSkills, listBundledSkills } from "../src/installer/harnesses.js";
-import { validatePluginRepository } from "../src/validator/plugin-check.js";
+import { DIRECTORY_TEXT_RULES, validatePluginRepository } from "../src/validator/plugin-check.js";
 
 const CLI = path.join(PACKAGE_ROOT, "cli", "hardenship.js");
 
@@ -13,6 +13,16 @@ test("plugin repository passes doctor validation with zero errors", () => {
   const result = validatePluginRepository(PACKAGE_ROOT);
   assert.equal(result.ok, true, `Doctor failed:\n${result.errors.join("\n")}`);
   assert.ok(result.checks.length >= 12);
+});
+
+test("community bundle text rules catch the wording the directory portal refuses", () => {
+  const flagged = (line) => DIRECTORY_TEXT_RULES.some(([, re]) => re.test(line));
+  const refused = ["run npm ci", "sign the installer", "macOS Keychain", "use $TOKEN", "dispatch parallel reviewers",
+    "read CLAUDE.md", "pass --allowedTools", "check window.top", "it&#39;s", "a SessionStart hook"];
+  for (const line of refused) {
+    assert.ok(flagged(line), line);
+  }
+  assert.ok(!flagged("Trace secret custody, loopback APIs, and code signing."));
 });
 
 test("installer copies all bundled skills cleanly into target harness directories", () => {

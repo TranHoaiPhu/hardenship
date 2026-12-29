@@ -22,9 +22,9 @@ Produce two concrete tables grounded in the codebase:
 
 1. **Asset Custody Table**:
    - Columns: `Asset` | `Current Location (file)` | `Must Stay Secret?` | `Trusted Authority` | `Current Exposure`.
-   - Separate assets that **require true secrecy** (API credentials, signing keys, privileged grants, proprietary server models or prompts) from assets that **must run locally** (desktop UI, offline utilities, local hardware adapters).
+   - Separate assets that **require true secrecy** (API secrets, signing keys, privileged grants, proprietary server models or prompts) from assets that **must run locally** (desktop UI, offline utilities, local hardware adapters).
 2. **Trust-Boundary Map**:
-   - Draw a concise Mermaid `flowchart LR` showing trust zones (Untrusted Client Host, Local WebView/Renderer, Loopback API/IPC, Local OS Keystore, Build/CI Authority, Authoritative Backend Server) and every credential or artifact crossing a boundary.
+   - Draw a concise Mermaid `flowchart LR` showing trust zones (Untrusted Client Host, Local WebView/Renderer, Loopback API/IPC, Local OS Secret Storage, Build/CI Authority, Authoritative Backend Server) and every secret or artifact crossing a boundary.
 
 ## Step 3: Reason Through STRIDE Against Real Code Paths
 

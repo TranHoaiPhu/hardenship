@@ -68,6 +68,18 @@ function stripCodeFences(lines) {
 /**
  * Validate multi-harness manifests, skill frontmatter, Markdown links, and hooks JSON.
  */
+// The directory portal refuses bundle text by word match; `claude plugin validate` does not reproduce that check.
+export const DIRECTORY_TEXT_RULES = [
+  ["install or download step", /install|download/i],
+  ["package manager or shell tool", /\b(?:npm|npx|pnpm|yarn|bunx?|pip|pipx|uvx?|cargo|brew|apt|winget|choco|nuget|conda|curl|wget|git|docker\w*|shell)\b/i],
+  ["variable", /\$[\w{(]/],
+  ["settings or credentials name", /credential|keystore|keychain|secret service|dpapi|\bsettings\b/i],
+  ["hook, MCP or AI agent wording", /\b(?:hooks?|mcp|agents?|sub-?agents?|dispatch\w*|spawn\w*)\b|SessionStart|PreToolUse|PostToolUse/i],
+  ["command option", /(?:^|[\s`("])(?:--?[a-z][\w-]*|\/(?:[A-Z]{2,}|guard:)|@[\w-]+\/)/],
+  ["character code", /&#?\w+;/],
+  ["file name or address-like code", /\b[a-z][\w-]*\.[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|https?:\/\//i],
+];
+
 export function validatePluginRepository(rootDir) {
   const root = path.resolve(rootDir);
   const errors = [];
@@ -417,7 +429,6 @@ export function validatePluginRepository(rootDir) {
         }
       }
 
-      const forbiddenCliRe = /\b(?:npx|uvx|pipx|bunx|curl|wget)\s+|\bclaude\s+plugin\b|\/plugin\s+install\b/i;
       let nonImageBytes = 0;
       const walkBundle = (dir) => {
         for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -442,9 +453,16 @@ export function validatePluginRepository(rootDir) {
             if (text.startsWith("#!")) {
               errors.push(`${dirBundleRel}: shebang not allowed in "${rel}"`);
             }
-            if (ext === ".md" && forbiddenCliRe.test(text)) {
-              errors.push(`${dirBundleRel}: download/install command found in "${rel}"`);
-            }
+            text.split(/\r?\n/).forEach((line, index) => {
+              // Relative link targets and manifest link fields are accepted by the portal.
+              const probe = line.replace(/\]\([^)\s]+\)/g, "]").replace(/"(?:homepage|repository|url)":\s*"[^"]*",?/, "");
+              for (const [label, re] of DIRECTORY_TEXT_RULES) {
+                const hit = probe.match(re);
+                if (hit) {
+                  errors.push(`${dirBundleRel}/${rel}:${index + 1}: directory policy, ${label}: "${hit[0].trim()}"`);
+                }
+              }
+            });
           }
         }
       };

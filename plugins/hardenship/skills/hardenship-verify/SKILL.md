@@ -18,7 +18,7 @@ Re-check every edited source file and, when the project builds a release artifac
 
 - Confirm zero uncompiled product bytecode or type stubs remain for AOT-compiled Python apps.
 - Confirm zero sourcemaps, debug symbol files, backup files, raw helper source files, or version-control directories landed in output.
-- Confirm zero raw credential literals or shared enrollment keys remain in source or output.
+- Confirm zero raw secret literals or shared enrollment keys remain in source or output.
 
 ## Step 2: Execute Targeted Negative & Regression Proofs
 
@@ -28,7 +28,7 @@ Verify each changed control directly using the repository's own test and build t
 - **Token transport**: assert API rejects session identifiers supplied in URL query parameters and accepts only the intended header or `HttpOnly` cookie.
 - **Fail-closed crypto & signatures**: run a unit test supplying a tampered or unsigned manifest/policy and assert refusal.
 - **Production environment-override & host-import locks**: confirm development override environment variables have no effect in frozen/production builds, and external interpreters cannot directly import compiled private extension packages.
-- **Packaged desktop GUI, child-worker & updater smoke gate**: for desktop apps (WebView2, Electron, Tauri), never stop at a headless HTTP health check. Launch the real built executable, confirm a visible native window stays alive with zero startup crash logs (catching CLR/managed-runtime init failures), verify same-user child-worker handle duplication succeeds (catching process DACL masks that break worker spawning), confirm periodic integrity checks are throttled (>= 15 minutes), and verify the updater stops and upgrades a live instance cleanly.
+- **Packaged desktop GUI, child-worker & updater smoke gate**: for desktop apps (WebView2, Electron, Tauri), never stop at a headless HTTP health check. Launch the real built executable, confirm a visible native window stays alive with zero startup crash logs (catching CLR/managed-runtime init failures), verify same-user child-worker handle duplication succeeds (catching process DACL masks that break worker startup), confirm periodic integrity checks are throttled (>= 15 minutes), and verify the updater stops and upgrades a live instance cleanly.
 - **Secret redaction**: test with a synthetic non-real high-entropy placeholder inside a temporary fixture and confirm any reporting output redacts it completely.
 - **Full test suite**: run the project's own unit, build, and smoke test suites to confirm hardening broke zero legitimate behavior.
 

@@ -2,17 +2,17 @@
 
 ## Why Checksums Alone Are Insufficient
 
-A SHA-256 checksum manifest detects accidental corruption, not active tampering: anyone who can modify a download mirror, shared drive, or install folder can rewrite both a binary and its unsigned checksum list.
+A SHA-256 checksum manifest detects accidental corruption, not active tampering: anyone who can modify a release mirror, shared drive, or deployed folder can rewrite both a binary and its unsigned checksum list.
 
-True tamper resistance requires **asymmetric signing** where the private key never leaves the build authority (HSM, KMS, or OS-sealed keystore) and only the public key is pinned inside the verifier.
+True tamper resistance requires **asymmetric signing** where the private key never leaves the build authority (HSM, KMS, or a key sealed by the operating system) and only the public key is pinned inside the verifier.
 
 ## Two Complementary Signing Layers
 
-### 1. OS-Level Executable & Installer Signing
+### 1. OS-Level Executable & Setup-Package Signing
 
 Verifies executable identity **before** application code executes:
 
-- **Windows (Authenticode)**: Sign the main executable, compiled native extensions, shared libraries, and installer with an organizational or EV Authenticode certificate using SHA-256 digest and an RFC 3161 timestamp server so signatures remain valid after certificate expiry. Verify trust offline before publishing.
+- **Windows (Authenticode)**: Sign the main executable, compiled native extensions, shared libraries, and setup package with an organizational or EV Authenticode certificate using SHA-256 digest and an RFC 3161 timestamp server so signatures remain valid after certificate expiry. Verify trust offline before publishing.
 - **macOS (Developer ID + Notarization)**: Sign application bundles with Developer ID, Hardened Runtime, and timestamping, then submit for Apple notarization and staple the ticket.
 - **Linux, Containers & Archives (Sigstore)**: Use keyless OIDC signing or KMS-backed signing to attach verifiable signature bundles to container digests and release tarballs.
 
@@ -30,4 +30,4 @@ Covers update feeds, asset bundles, and cached server policies:
 
 - Never commit private signing keys into version control or bundle them into release outputs.
 - In CI, prefer keyless OIDC signing or cloud KMS-backed signing over long-lived static signing files.
-- On developer workstations, seal private keys inside hardware-backed or OS-protected keystores (Windows DPAPI, macOS Keychain, or Linux Secret Service), never plaintext files.
+- On developer workstations, seal private keys inside hardware-backed or operating-system protected storage, never plaintext files.
