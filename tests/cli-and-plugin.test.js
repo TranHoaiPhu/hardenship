@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT, installSkills, listBundledSkills } from "../src/installer/harnesses.js";
 import { validatePluginRepository } from "../src/validator/plugin-check.js";
 
-const CLI = path.join(PACKAGE_ROOT, "bin", "hardenship.js");
+const CLI = path.join(PACKAGE_ROOT, "cli", "hardenship.js");
 
 test("plugin repository passes doctor validation with zero errors", () => {
   const result = validatePluginRepository(PACKAGE_ROOT);

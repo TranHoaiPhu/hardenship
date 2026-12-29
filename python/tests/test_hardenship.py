@@ -194,7 +194,7 @@ class HardenShipPythonTests(unittest.TestCase):
 
         py_report = scan_source(self.tmp)
         proc = subprocess.run(
-            [node, str(PLUGIN_ROOT / "bin" / "hardenship.js"), "scan", str(self.tmp), "--format", "json"],
+            [node, str(PLUGIN_ROOT / "cli" / "hardenship.js"), "scan", str(self.tmp), "--format", "json"],
             capture_output=True,
             text=True,
             check=True,

@@ -16,10 +16,10 @@
     "./pi": "./extensions/pi-hardenship.js"
   },
   "bin": {
-    "hardenship": "bin/hardenship.js"
+    "hardenship": "cli/hardenship.js"
   },
   "files": [
-    "bin/",
+    "cli/",
     "src/",
     "extensions/",
     "skills/",
@@ -52,8 +52,8 @@
   ],
   "scripts": {
     "test": "node --test",
-    "validate": "node bin/hardenship.js doctor .",
-    "self-scan": "node bin/hardenship.js scan . --fail-on high",
+    "validate": "node cli/hardenship.js doctor .",
+    "self-scan": "node cli/hardenship.js scan . --fail-on high",
     "benchmark": "node benchmarks/run-benchmark.js",
     "check": "npm run validate && npm test && npm run self-scan"
   },

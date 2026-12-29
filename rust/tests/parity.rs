@@ -181,7 +181,7 @@ fn sarif_uri_encoding_and_mcp() {
 #[test]
 fn parity_with_node_cli() {
     let plugin_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let cli_js = plugin_root.join("bin").join("hardenship.js");
+    let cli_js = plugin_root.join("cli").join("hardenship.js");
     if !cli_js.exists() {
         return;
     }

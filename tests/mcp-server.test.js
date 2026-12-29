@@ -8,7 +8,7 @@ import { TOOL_VERSION } from "../src/constants.js";
 import { PACKAGE_ROOT } from "../src/installer/harnesses.js";
 import { MCP_TOOLS, handleMcpRequest } from "../src/mcp/server.js";
 
-const CLI = path.join(PACKAGE_ROOT, "bin", "hardenship.js");
+const CLI = path.join(PACKAGE_ROOT, "cli", "hardenship.js");
 const GH_TOKEN = ["gh", "p_", "Z9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4J3i2"].join("");
 
 function withTempFixture(fn) {

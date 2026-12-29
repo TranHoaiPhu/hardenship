@@ -20,7 +20,7 @@ import {
 } from "../src/reporters/formatters.js";
 import hardenshipPiExtension from "../extensions/pi-hardenship.js";
 
-const CLI = path.join(PACKAGE_ROOT, "bin", "hardenship.js");
+const CLI = path.join(PACKAGE_ROOT, "cli", "hardenship.js");
 const GH_TOKEN = ["gh", "p_", "Q1w2E3r4T5y6U7i8O9p0A1s2D3f4G5h6J7k8"].join("");
 
 function withTempDir(fn, prefix = "hardenship-reg-") {
@@ -43,7 +43,7 @@ function runCli(args, cliPath = CLI) {
 }
 
 function copyCliTree(destRoot) {
-  for (const entry of ["bin", "src"]) {
+  for (const entry of ["cli", "src"]) {
     fs.cpSync(path.join(PACKAGE_ROOT, entry), path.join(destRoot, entry), { recursive: true });
   }
   fs.copyFileSync(path.join(PACKAGE_ROOT, "package.json"), path.join(destRoot, "package.json"));
@@ -53,7 +53,7 @@ test("CLI runs when its path contains spaces and percent-encoded characters", ()
   withTempDir((dir) => {
     const root = path.join(dir, "with space %20 dir");
     copyCliTree(root);
-    const res = runCli(["--version"], path.join(root, "bin", "hardenship.js"));
+    const res = runCli(["--version"], path.join(root, "cli", "hardenship.js"));
     assert.equal(res.status, 0);
     assert.equal(res.stdout.trim(), TOOL_VERSION);
   });
@@ -65,11 +65,11 @@ test("CLI runs when invoked through a symlink or junction (npm bin shims)", () =
     copyCliTree(real);
     let linkedCli;
     try {
-      fs.symlinkSync(path.join(real, "bin", "hardenship.js"), path.join(dir, "hardenship"), "file");
+      fs.symlinkSync(path.join(real, "cli", "hardenship.js"), path.join(dir, "hardenship"), "file");
       linkedCli = path.join(dir, "hardenship");
     } catch {
       fs.symlinkSync(real, path.join(dir, "linked"), "junction");
-      linkedCli = path.join(dir, "linked", "bin", "hardenship.js");
+      linkedCli = path.join(dir, "linked", "cli", "hardenship.js");
     }
     const res = runCli(["--version"], linkedCli);
     assert.equal(res.status, 0, res.stderr);

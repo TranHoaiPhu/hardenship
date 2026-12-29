@@ -10,7 +10,7 @@ import { buildThreatModel } from "../src/planner/threat-model.js";
 import { formatSurfaceMapTerminal, formatThreatModelMarkdown } from "../src/reporters/formatters.js";
 import { PACKAGE_ROOT } from "../src/installer/harnesses.js";
 
-const CLI = path.join(PACKAGE_ROOT, "bin", "hardenship.js");
+const CLI = path.join(PACKAGE_ROOT, "cli", "hardenship.js");
 
 function withTempDir(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hardenship-tm-"));

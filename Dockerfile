@@ -7,7 +7,7 @@ LABEL org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 
 COPY package.json LICENSE README.md CHANGELOG.md SECURITY.md ./
-COPY bin ./bin
+COPY cli ./cli
 COPY src ./src
 COPY extensions ./extensions
 COPY skills ./skills
@@ -21,10 +21,10 @@ COPY .codex-plugin ./.codex-plugin
 COPY .cursor-plugin ./.cursor-plugin
 COPY .agents ./.agents
 
-RUN chmod +x /app/bin/hardenship.js
+RUN chmod +x /app/cli/hardenship.js
 
 USER node
 WORKDIR /workspace
 
-ENTRYPOINT ["node", "/app/bin/hardenship.js"]
+ENTRYPOINT ["node", "/app/cli/hardenship.js"]
 CMD ["--help"]
