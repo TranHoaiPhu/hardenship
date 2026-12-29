@@ -1,0 +1,21 @@
+{
+  "name": "hardenship",
+  "description": "Defensive source-code security audit, release-artifact hygiene gate, STRIDE threat modeling, and 5-layer software hardening workflows for Claude Code and Claude.",
+  "version": "1.2.1",
+  "author": {
+    "name": "Tran Hoai Phu",
+    "url": "https://github.com/TranHoaiPhu"
+  },
+  "homepage": "https://github.com/TranHoaiPhu/hardenship",
+  "repository": "https://github.com/TranHoaiPhu/hardenship",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "hardening",
+    "code-review",
+    "release-gate",
+    "threat-modeling",
+    "stride",
+    "devsecops"
+  ]
+}

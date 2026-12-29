@@ -393,6 +393,110 @@ export function validatePluginRepository(rootDir) {
     checks.push(label);
   }
 
+  // Optional community-directory pure-Markdown bundle (plugins/<name>)
+  const dirBundleRel = path.join("plugins", expectedName);
+  const dirBundleRoot = path.join(root, dirBundleRel);
+  const dirBundleManifest = path.join(dirBundleRoot, ".claude-plugin", "plugin.json");
+  if (fs.existsSync(dirBundleManifest)) {
+    try {
+      const dirData = JSON.parse(fs.readFileSync(dirBundleManifest, "utf8"));
+      if (dirData.name !== expectedName) {
+        errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: name "${dirData.name}" does not match package.json "${expectedName}"`);
+      }
+      if (dirData.version !== expectedVersion) {
+        errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: version "${dirData.version}" does not match package.json "${expectedVersion}"`);
+      }
+      for (const required of ["LICENSE", "README.md", ".claude-plugin/icon.png"]) {
+        if (!fs.existsSync(path.join(dirBundleRoot, ...required.split("/")))) {
+          errors.push(`${dirBundleRel}: missing required file "${required}"`);
+        }
+      }
+      for (const forbidden of ["bin", "cli", "hooks", ".mcp.json", "package.json", "AGENTS.md", "CLAUDE.md"]) {
+        if (fs.existsSync(path.join(dirBundleRoot, forbidden))) {
+          errors.push(`${dirBundleRel}: forbidden entry "${forbidden}" in community directory bundle`);
+        }
+      }
+
+      const forbiddenCliRe = /\b(?:npx|uvx|pipx|bunx|curl|wget)\s+|\bclaude\s+plugin\b|\/plugin\s+install\b/i;
+      let nonImageBytes = 0;
+      const walkBundle = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walkBundle(full);
+            continue;
+          }
+          const rel = path.relative(dirBundleRoot, full).split(path.sep).join("/");
+          const ext = path.extname(entry.name).toLowerCase();
+          if (entry.name !== "LICENSE" && ![".md", ".json", ".png"].includes(ext)) {
+            errors.push(`${dirBundleRel}: disallowed file type "${rel}"`);
+          }
+          const stat = fs.statSync(full);
+          if (ext !== ".png") {
+            nonImageBytes += stat.size;
+            const buf = fs.readFileSync(full);
+            if (buf.includes(0)) {
+              errors.push(`${dirBundleRel}: NUL byte detected in "${rel}"`);
+            }
+            const text = buf.toString("utf8");
+            if (text.startsWith("#!")) {
+              errors.push(`${dirBundleRel}: shebang not allowed in "${rel}"`);
+            }
+            if (ext === ".md" && forbiddenCliRe.test(text)) {
+              errors.push(`${dirBundleRel}: download/install command found in "${rel}"`);
+            }
+          }
+        }
+      };
+      walkBundle(dirBundleRoot);
+      if (nonImageBytes > 500 * 1024) {
+        errors.push(`${dirBundleRel}: non-image size ${nonImageBytes} bytes exceeds 500 KiB limit`);
+      }
+
+      const bundleSkillsDir = path.join(dirBundleRoot, "skills");
+      if (fs.existsSync(bundleSkillsDir)) {
+        for (const entry of fs.readdirSync(bundleSkillsDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+          const skillFile = path.join(bundleSkillsDir, entry.name, "SKILL.md");
+          if (!fs.existsSync(skillFile)) {
+            errors.push(`${dirBundleRel}/skills/${entry.name}: missing SKILL.md`);
+            continue;
+          }
+          const content = fs.readFileSync(skillFile, "utf8");
+          if (content.split(/\r?\n/).length > 500) {
+            errors.push(`${dirBundleRel}/skills/${entry.name}/SKILL.md: exceeds 500-line budget`);
+          }
+          const parsed = parseFrontmatter(content);
+          if (parsed.error) {
+            errors.push(`${dirBundleRel}/skills/${entry.name}/SKILL.md: ${parsed.error}`);
+            continue;
+          }
+          const { name, description } = parsed.fields;
+          if (name !== entry.name) {
+            errors.push(`${dirBundleRel}/skills/${entry.name}/SKILL.md: frontmatter name "${name}" != folder "${entry.name}"`);
+          }
+          if (!description || !description.startsWith("Use when") || description.length > 1024) {
+            errors.push(`${dirBundleRel}/skills/${entry.name}/SKILL.md: description must start with "Use when" and be <= 1024 chars`);
+          }
+          const prose = stripCodeFences(parsed.bodyLines).join("\n");
+          let match;
+          MD_LINK_RE.lastIndex = 0;
+          while ((match = MD_LINK_RE.exec(prose)) !== null) {
+            const target = match[1].trim().split("#")[0];
+            if (!target || /^(?:https?:|mailto:|#)/i.test(target)) {
+              continue;
+            }
+            if (!fs.existsSync(path.resolve(path.dirname(skillFile), target))) {
+              errors.push(`${dirBundleRel}/skills/${entry.name}/SKILL.md: broken link "${target}"`);
+            }
+          }
+        }
+      }
+      checks.push(`claude-directory:plugins/${expectedName}`);
+    } catch (err) {
+      errors.push(`${dirBundleRel}/.claude-plugin/plugin.json: invalid JSON (${err.message})`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     name: expectedName,
